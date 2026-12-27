@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orion Nebula in 3D</title>
+<meta name="description" content="Fly through the Orion Nebula. One Hubble image turned into an interactive 3D scene. The depth is a model, not a measurement.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* one visual world, dark by choice: full-bleed render, instrument-style readouts pinned to the corners */
+  --space:#04050a; --ink:#e9e4dc; --dim:#9a958d; --line:rgba(233,228,220,.22); --glass:rgba(10,11,18,.62); --hot:#ffb46b;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace; --display:"Fraunces",Georgia,serif;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{height:100%;margin:0;background:var(--space);color:var(--ink);font-family:var(--mono);overflow:hidden}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.top{position:fixed;left:16px;top:14px;right:16px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.top h1{font:500 22px/1.1 var(--display);margin:0 0 4px;letter-spacing:.01em;text-wrap:balance}
+.top p{margin:0;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.panel{position:fixed;left:16px;right:16px;bottom:14px;max-width:440px;display:flex;flex-direction:column;gap:8px;
+  padding:8px 12px;background:var(--glass);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row label{font-size:11px;color:var(--dim);min-width:82px;font-variant-numeric:tabular-nums}
+.row label output{color:var(--hot)}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--hot);height:28px}
+button{font:500 11px var(--mono);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 11px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
+button:focus-visible,input:focus-visible,#gl:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.top .hint{margin-top:6px;font-size:10px;line-height:1.45;max-width:34em}
+.credit{margin:0;font-size:9px;line-height:1.4;color:var(--dim)}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:12px;color:var(--dim);pointer-events:none}
+#msg[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="3D view of the nebula. Drag to orbit, pinch or scroll to zoom, tap to release gas."></canvas>
+<header class="top">
+  <h1 id="title">Nebula</h1>
+  <p id="scale">depth ×4</p>
+  <p class="hint">Drag to orbit. Pinch or scroll to zoom. Tap a cloud to blow gas off it. Double-tap to fly in.</p>
+</header>
+<div id="msg">Loading the scene…</div>
+<section class="panel" aria-label="Controls">
+  <div class="row">
+    <label for="depth">Depth <output id="depthOut" for="depth">×4.0</output></label>
+    <input type="range" id="depth" min="1" max="6" step="0.1" value="4">
+  </div>
+  <div class="row">
+    <button id="btnWind" type="button" aria-pressed="true">Wind</button>
+    <button id="btnSway" type="button" aria-pressed="true">Sway</button>
+    <button id="btnBox" type="button" aria-pressed="true">Box</button>
+    <button id="btnReset" type="button">Reset view</button>
+  </div>
+  <p class="credit" id="credit">Depth is modelled from the image.</p>
+</section>
+<script src="app.js"></script>
+</body>
+</html>
