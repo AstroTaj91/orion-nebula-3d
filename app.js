@@ -1,4 +1,5 @@
-/* nebula-relief viewer. Plain WebGL2, no libraries. Loads scene.json written by `nebrelief bake`.
+/* nebula-relief viewer, site build. Plain WebGL2, no libraries. Loads scene.json written by `nebrelief bake`.
+   Site additions over v0.1 (kept unchanged in /v0.1/): a light-band fade (scene.bands) and a full-resolution core tile (scene.detail).
    Model: the main ionization front is a glowing sheet on a height field z = depth * H(x,y),
    with an exponential glow in front of it and an opaque molecular cloud behind it.
    The fragment shader ray-marches the box and integrates the sheet and glow analytically per step.
@@ -26,7 +27,8 @@ void main(){ vec2 p = vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); gl_
 
 const FS_VOL = `#version 300 es
 precision highp float; precision highp sampler2D; precision highp sampler3D;
-uniform sampler2D uColor, uHeight; uniform sampler3D uNoise;
+uniform sampler2D uColor, uHeight, uBand, uDetail; uniform sampler3D uNoise;
+uniform float uBandMix, uBandSize, uDetOn, uDetEq, uStarGain; uniform vec4 uDetRect;
 uniform vec2 uRes; uniform vec3 uEye, uRight, uUp, uFwd, uStar;
 uniform float uTanF, uDepth, uZlo, uZhi, uTime, uThick, uGlow, uGlowH, uTexSize, uShift;
 out vec4 o;
@@ -35,6 +37,20 @@ float erfa(float x){ float a = abs(x); float t = 1.0/(1.0 + 0.3275911*a);
   float y = 1.0 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t*exp(-a*a);
   return sign(x)*y; }
 float edgeFade(vec2 xy){ vec2 e = 0.5 - abs(xy); return smoothstep(0.0, 0.025, min(e.x, e.y)); }
+// image colour at uv. pt = size of one screen pixel in box units. bias blurs (used by the glow).
+// The full-resolution core tile takes over where the base image would be magnified;
+// uBandMix fades to another light band (X-ray or infrared), which is draped on the same depth model.
+vec3 img(vec2 uv, float pt, float bias){
+  float lb = log2(max(uTexSize*pt, 1e-6));
+  vec3 c = textureLod(uColor, uv, max(lb, 0.0) + bias).rgb;
+  if (uDetOn > 0.0 && bias == 0.0 && lb < 0.6){
+    vec2 d = (uv - uDetRect.xy)/(uDetRect.zw - uDetRect.xy); vec2 e = min(d, 1.0 - d);
+    float w = uDetOn*smoothstep(0.0, 0.04, min(e.x, e.y))*(1.0 - smoothstep(-0.4, 0.6, lb));
+    if (w > 0.0) c = mix(c, textureLod(uDetail, d, max(log2(max(uDetEq*pt, 1e-6)), 0.0)).rgb, w);
+  }
+  if (uBandMix > 0.0) c = mix(c, textureLod(uBand, uv, max(log2(max(uBandSize*pt, 1e-6)), 0.0) + bias).rgb, uBandMix);
+  return c;
+}
 void main(){
   vec2 ndc = (gl_FragCoord.xy*2.0 - uRes)/uRes.y; ndc.y -= uShift;
   vec3 rd = normalize(uFwd + ndc.x*uTanF*uRight + ndc.y*uTanF*uUp);
@@ -60,11 +76,11 @@ void main(){
         // glowing sheet: exact integral of a Gaussian layer across this step
         float a = abs(dd) > 1e-6 ? ds/abs(dd)*0.5*abs(erfa(d1/uThick) - erfa(d0/uThick))
                                  : ds*exp(-(d0*d0)/(uThick*uThick))/(uThick*1.7724539);
-        float lod = log2(max(uTexSize*px*(t + ds), 1.0));
+        float pt = px*(t + ds);
         if (a > 2e-3){
           float f = abs(dd) > 1e-6 ? clamp(d0/(d0 - d1), 0.0, 1.0) : 0.5;
           vec3 ps = mix(p, p1, f);
-          vec3 c = textureLod(uColor, vec2(ps.x + 0.5, 0.5 - ps.y), lod).rgb;
+          vec3 c = img(vec2(ps.x + 0.5, 0.5 - ps.y), pt, 0.0);
           float w = (1.0 - exp(-1.3*a))/(1.0 - exp(-1.3));       // limb brightening, saturating
           C += T*c*w*edgeFade(ps.xy)*(1.0 - 0.6*uGlow);
           T *= exp(-2.5*a);
@@ -77,7 +93,7 @@ void main(){
           vec3 pm = p + rd*(ds*0.5);
           vec3 q = pm*vec3(5.0, 5.0, 5.0/max(uDepth*0.4, 1.0)) + vec3(0.013, 0.0, 0.021)*uTime;
           float n = 0.65*textureLod(uNoise, q, 0.0).r + 0.35*textureLod(uNoise, q*2.7 + 0.37, 0.0).r;
-          vec3 cg = textureLod(uColor, vec2(pm.x + 0.5, 0.5 - pm.y), lod + 4.5).rgb;
+          vec3 cg = img(vec2(pm.x + 0.5, 0.5 - pm.y), pt, 4.5);
           C += T*cg*ag*uGlow*mix(0.25, 1.75, n)*edgeFade(pm.xy);
         }
         p = p1; d0 = d1; t += ds;
@@ -89,7 +105,7 @@ void main(){
   // theta1 Ori C: the star that lights the nebula, floating above the floor
   float ts = dot(uStar - uEye, rd);
   if (ts > 0.0){ vec3 qv = uEye + rd*ts - uStar; float r2 = dot(qv,qv)/(ts*ts*px*px);  // in pixels^2
-    C += vec3(0.80, 0.90, 1.0)*(2.2/(r2 + 2.2))*0.85; }
+    C += vec3(0.80, 0.90, 1.0)*(2.2/(r2 + 2.2))*0.85*uStarGain; }
   vec3 col = mix(C, 1.0 - exp(-C), smoothstep(0.75, 1.5, C));
   col += (jit - 0.5)/255.0;
   o = vec4(max(col, 0.0) + vec3(0.016, 0.020, 0.039)*T, 1.0);
@@ -202,7 +218,7 @@ function Hs(x, y){   // CPU bilinear sample, same mapping as the shader
 }
 
 // ---------------- state ----------------
-const S = { depth: 4, wind: !REDUCED, sway: !REDUCED, box: true,
+const S = { depth: 4, band: 1, wind: !REDUCED, sway: !REDUCED, box: true,
   yaw: 0, pitch: 0, dist: 3, target: [0, 0, 0], gYaw: 0, gPitch: 0, gDist: 3, gTarget: [0, 0, 0],
   burst: [0, 0, 0, 0], burstN: [0, 0, 1], burstUntil: 0, scale: MOBILE ? 0.75 : 1, time: 0 };
 const zlo = () => S.depth*META.zmin - 0.04, zhi = () => S.depth*META.zmax + 0.12;
@@ -251,7 +267,31 @@ function pick(cx, cy){   // first hit of the pointer ray with the cloud face
 }
 
 // ---------------- GL setup ----------------
-let progVol, progLine, progSim, progPart, texColor, texHeight, texNoise, texSize = 4096;
+let progVol, progLine, progSim, progPart, texColor, texHeight, texNoise, texBlank, texSize = 4096;
+// optional extras named in scene.json, each loaded only when first needed
+const BANDS = {};                 // key -> { src, label, note, tex, req }   keys: xray, infrared
+let DETAIL = null;                // { src, rect:[u0,v0,u1,v1], tex, req, eq }
+function imageTex(img){
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function needBand(key){
+  const b = BANDS[key]; if (!b || b.req) return; b.req = true; sync();
+  loadImage(b.src).then(im => { b.tex = imageTex(im); b.size = im.naturalWidth; sync(); }).catch(e => { console.error(e); b.failed = true; sync(); });
+}
+function needDetail(){
+  const d = DETAIL; if (!d || d.req) return; d.req = true;
+  loadImage(d.src).then(im => { d.tex = imageTex(im); d.eq = im.naturalWidth/(d.rect[2] - d.rect[0]); window.__detail = true; }).catch(e => console.error(e));
+}
+const bandKey = () => S.band < 1 ? 'xray' : 'infrared';
+// In X-ray light the central star theta1 Ori C brightens and fades as it rotates. Measured with ROSAT: 0.26 to 0.41 counts/s,
+// period 15.4 days (Gagne et al. 1997, ApJ 478, L87). Drawn as a plain sine with that range; one cycle is shown in 8 seconds.
+const starGain = () => { if (S.band >= 1 || !META.hasStar) return 1; const m = bandMix(), lo = 0.26/0.41;
+  const g = REDUCED ? (1 + lo)/2 : lo + (1 - lo)*(0.5 + 0.5*Math.cos(S.time*2*Math.PI/8)); return 1 + (g - 1)*m; };
+const bandMix = () => { const b = BANDS[bandKey()]; return b && b.tex ? Math.min(1, Math.abs(S.band - 1)) : 0; };
 let vaoEmpty, lineVao, lineBuf, lineCount = 0, pBuf = [], pVao = [], pSrc = 0;
 function buildLines(){
   const a = -0.5, b = 0.5, lo = zlo(), hi = zhi(), v = [];
@@ -272,6 +312,9 @@ function setup(colorImg, heightImg){
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   texSize = colorImg.naturalWidth;
+  texBlank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texBlank);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   Hcpu = decodeHeight(heightImg);
   texHeight = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texHeight);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, META.HN, META.HN, 0, gl.RED, gl.FLOAT, Hcpu);
@@ -300,6 +343,9 @@ function bindTex(){
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texColor);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texHeight);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, texNoise);
+  const b = BANDS[bandKey()];
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, b && b.tex ? b.tex : texBlank);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, DETAIL && DETAIL.tex ? DETAIL.tex : texBlank);
 }
 function resize(){
   const dpr = Math.min(window.devicePixelRatio || 1, 2)*S.scale;
@@ -308,10 +354,12 @@ function resize(){
 }
 
 // ---------------- frame ----------------
-let last = 0, acc = 0, accN = 0;
+let last = 0, acc = 0, accN = 0, CREDIT = '';
 function frame(now){
   requestAnimationFrame(frame);
+  if (document.body.dataset.tab === 'gaia'){ last = now; return; }      // the Gaia view owns the screen
   const dt = Math.min((now - last)/1000 || 0.016, 0.05); last = now; S.time += dt;
+  if (DETAIL && !DETAIL.req && S.dist < 1.5) needDetail();
   acc += dt; accN++;
   if (accN >= 40){ const ms = acc/accN*1000; acc = 0; accN = 0;   // keep it smooth: trade resolution for frame rate
     if (ms > 26 && S.scale > 0.4) S.scale = Math.max(0.4, S.scale*0.85); else if (ms < 14 && S.scale < 1) S.scale = Math.min(1, S.scale*1.12); }
@@ -338,7 +386,10 @@ function frame(now){
     gl.uniform1i(u.uColor, 0); gl.uniform1i(u.uHeight, 1); gl.uniform1i(u.uNoise, 2);
     gl.uniform2f(u.uRes, W, Hh); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uRight, cam.r); gl.uniform3fv(u.uUp, cam.u); gl.uniform3fv(u.uFwd, cam.f); gl.uniform3fv(u.uStar, STAR);
     gl.uniform1f(u.uTanF, TANF); gl.uniform1f(u.uDepth, S.depth); gl.uniform1f(u.uZlo, zlo()); gl.uniform1f(u.uZhi, zhi()); gl.uniform1f(u.uTime, S.time);
-    gl.uniform1f(u.uThick, 0.004); gl.uniform1f(u.uGlow, 0.30); gl.uniform1f(u.uGlowH, 0.012 + 0.014*S.depth); gl.uniform1f(u.uTexSize, texSize); gl.uniform1f(u.uShift, shift()); }
+    gl.uniform1f(u.uThick, 0.004); gl.uniform1f(u.uGlow, 0.30); gl.uniform1f(u.uGlowH, 0.012 + 0.014*S.depth); gl.uniform1f(u.uTexSize, texSize); gl.uniform1f(u.uShift, shift());
+    const b = BANDS[bandKey()], d = DETAIL && DETAIL.tex ? DETAIL : null;
+    gl.uniform1i(u.uBand, 3); gl.uniform1i(u.uDetail, 4); gl.uniform1f(u.uBandMix, bandMix()); gl.uniform1f(u.uBandSize, b && b.size ? b.size : 2048);
+    gl.uniform1f(u.uStarGain, starGain()); gl.uniform1f(u.uDetOn, d ? 1 : 0); gl.uniform1f(u.uDetEq, d ? d.eq : 1); gl.uniform4fv(u.uDetRect, d ? d.rect : [0, 0, 1, 1]); }
   gl.bindVertexArray(vaoEmpty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   // 3) frame box
   gl.enable(gl.BLEND);
@@ -393,9 +444,15 @@ function tap(x, y){
 function sync(){
   $('btnWind').setAttribute('aria-pressed', S.wind); $('btnSway').setAttribute('aria-pressed', S.sway); $('btnBox').setAttribute('aria-pressed', S.box);
   $('depthOut').textContent = '×' + S.depth.toFixed(1);
+  const lo = $('lightOut');
+  if (lo){ const k = bandKey(), b = BANDS[k], m = Math.abs(S.band - 1);
+    lo.textContent = m < 0.005 ? 'Visible' : !b ? 'Visible' : b.failed ? 'not loaded' : !b.tex ? 'loading…' : m > 0.995 ? b.label : (k === 'xray' ? 'X-ray ' : 'IR ') + Math.round(m*100) + '%';
+    $('credit').textContent = m < 0.005 || !b ? CREDIT : b.note + ' Draped on the depth model built from visible light.'; }
   $('scale').textContent = (META.W_ly ? 'box ' + META.W_ly.toFixed(1) + ' light-years wide · ' : '') + 'depth ×' + S.depth.toFixed(1) + (S.depth === 1 && META.W_ly ? ' (true scale)' : '');
 }
 $('depth').addEventListener('input', e => { const old = (zlo() + zhi())/2; S.depth = parseFloat(e.target.value); S.gTarget[2] += (zlo() + zhi())/2 - old; if (lineBuf) buildLines(); sync(); });
+if ($('light')) $('light').addEventListener('input', e => { let v = parseFloat(e.target.value); if (Math.abs(v - 1) < 0.04) v = 1;   // settle on visible light
+  S.band = v; if (v !== 1){ needBand('xray'); needBand('infrared'); } sync(); });
 $('btnWind').addEventListener('click', () => { S.wind = !S.wind; sync(); });
 $('btnSway').addEventListener('click', () => { if (S.sway) stopSway(); else { S.sway = true; sync(); } });
 $('btnBox').addEventListener('click', () => { S.box = !S.box; sync(); });
@@ -411,13 +468,17 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The
     if (scene.star_xy){ STAR[0] = scene.star_xy[0] - 0.5; STAR[1] = 0.5 - scene.star_xy[1]; STAR[2] = 0.0; } else { S.wind = false; $('btnWind').hidden = true; }
     S.depth = scene.depth_default || 4; $('depth').value = S.depth;
     $('title').textContent = META.name; document.title = META.name + ' · relief volume';
-    $('credit').textContent = (scene.credit ? 'Image: ' + scene.credit + '. ' : '') + 'Depth is modelled from the image' + (META.W_ly ? '; ×1 is true scale.' : '.');
+    CREDIT = (scene.credit ? 'Image: ' + scene.credit + '. ' : '') + 'Depth is modelled from the image' + (META.W_ly ? '; ×1 is true scale.' : '.'); $('credit').textContent = CREDIT;
+    for (const k of ['xray', 'infrared']) if (scene.bands && scene.bands[k]) BANDS[k] = Object.assign({ tex: null, req: false }, scene.bands[k]);
+    if (scene.detail) DETAIL = { src: MOBILE && scene.detail.src_mobile ? scene.detail.src_mobile : scene.detail.src, rect: scene.detail.rect, tex: null, req: false, eq: 1 };
+    if (!BANDS.xray && !BANDS.infrared && $('rowLight')) $('rowLight').hidden = true;
     const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     const colorSrc = (!MOBILE && maxTex >= 8192 && scene.color_hi) ? scene.color_hi : scene.color;
     const [colorImg, heightImg] = await Promise.all([loadImage(colorSrc), loadImage(scene.depth || 'depth.png')]);
     setup(colorImg, heightImg); sync(); homeView();
     const V = window.ORION_VIEW;   // optional starting view for embeds and tests: {yaw, pitch, dist, target, depth, sway, time}
     if (V){ if (V.depth){ S.depth = V.depth; buildLines(); sync(); homeView(); } S.sway = !!V.sway; if (V.wind === false) S.wind = false; sync();
+      if (V.band !== undefined){ S.band = V.band; if ($('light')) $('light').value = V.band; if (V.band !== 1){ needBand('xray'); needBand('infrared'); } sync(); }
       if (V.yaw !== undefined) S.gYaw = V.yaw; if (V.pitch !== undefined) S.gPitch = V.pitch; if (V.dist) S.gDist = V.dist; if (V.target) S.gTarget = V.target.slice(); if (V.time) S.time = V.time; }
     S.yaw = S.gYaw; S.pitch = S.gPitch; S.dist = S.gDist; S.target = S.gTarget.slice();
     msg.hidden = true; window.__ready = true; window.__S = S;

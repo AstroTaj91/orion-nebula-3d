@@ -1,0 +1,36 @@
+{
+ "name": "Orion Nebula (M42)",
+ "credit": "NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team",
+ "color": "color.jpg",
+ "color_hi": "color_hi.jpg",
+ "depth": "depth.png",
+ "depth_n": 768,
+ "zmin": -0.05249328166246414,
+ "zmax": 0.13466092944145203,
+ "star_xy": [
+  0.443,
+  0.449
+ ],
+ "width_pc": 3.342305517569141,
+ "width_ly": 10.901263676103511,
+ "distance_pc": 383.0,
+ "depth_default": 4.0,
+ "depth_is_modelled": true,
+ "model": {
+  "prior": {
+   "type": "blister",
+   "floor_pc": 0.15,
+   "rise_pc": 0.6,
+   "scale_pc": 1.05
+  },
+  "relief": {
+   "mode": "shading",
+   "gain": 1.9,
+   "mid_pc": 0.16,
+   "fine_pc": 0.05,
+   "dust_pc": 0.08,
+   "fade_level": 0.06
+  }
+ },
+ "generator": "nebula-relief 0.1.0"
+}

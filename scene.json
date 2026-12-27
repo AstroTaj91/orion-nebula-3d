@@ -32,5 +32,29 @@
    "fade_level": 0.06
   }
  },
- "generator": "nebula-relief 0.1.0"
+ "generator": "nebula-relief 0.1.0",
+ "bands": {
+  "xray": {
+   "src": "band_xray.jpg",
+   "label": "X-ray",
+   "note": "X-ray: Chandra ACIS, one 100 ks observation from 2003 (ObsID 4395), 0.5 to 8 keV, red soft to blue hard. It covers the central 17 arcminutes; outside that is no data, not darkness. The central star pulses here on purpose: its X-rays vary by the measured amount over its 15.4 day rotation, shown as 8 seconds (Gagné et al. 1997). Credit NASA/CXC."
+  },
+  "infrared": {
+   "src": "band_infrared.jpg",
+   "label": "Infrared",
+   "note": "Infrared: 2MASS J, H and K bands (1.2 to 2.2 microns) shown as blue, green and red. Credit 2MASS/UMass/IPAC-Caltech/NASA/NSF, via NASA SkyView."
+  }
+ },
+ "detail": {
+  "src": "detail_4096.jpg",
+  "src_mobile": "detail_2048.jpg",
+  "rect": [
+   0.329944,
+   0.337333,
+   0.5575,
+   0.564889
+  ],
+  "note": "Full-resolution crop of the same Hubble mosaic around the Trapezium, 0.1 arcsec per pixel at 4096 px."
+ },
+ "site_build": "nebula-relief 0.1.0 scene plus site additions (bands, detail). The unchanged v0.1 scene is in /v0.1/."
 }
