@@ -12,6 +12,7 @@ const STAR = [9, 9, 9];                                        // box coords: x 
 const FOV = 34 * Math.PI / 180, TANF = Math.tan(FOV / 2);
 
 const $ = id => document.getElementById(id);
+const T = (name, data, once) => { if (window.track) window.track(name, data, once); };   // usage counts, see index.html
 const canvas = $('gl'), msg = $('msg');
 const fail = t => { msg.hidden = false; msg.textContent = t; };
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -359,7 +360,7 @@ function frame(now){
   requestAnimationFrame(frame);
   if (document.body.dataset.tab === 'gaia'){ last = now; return; }      // the Gaia view owns the screen
   const dt = Math.min((now - last)/1000 || 0.016, 0.05); last = now; S.time += dt;
-  if (DETAIL && !DETAIL.req && S.dist < 1.5) needDetail();
+  if (DETAIL && !DETAIL.req && S.dist < 1.5){ needDetail(); T('zoom_core', {}, true); }
   acc += dt; accN++;
   if (accN >= 40){ const ms = acc/accN*1000; acc = 0; accN = 0;   // keep it smooth: trade resolution for frame rate
     if (ms > 26 && S.scale > 0.4) S.scale = Math.max(0.4, S.scale*0.85); else if (ms < 14 && S.scale < 1) S.scale = Math.min(1, S.scale*1.12); }
@@ -405,7 +406,7 @@ function frame(now){
 
 // ---------------- input ----------------
 const pointers = new Map(); let moved = 0, downAt = 0, lastTap = 0, pinch = null;
-const stopSway = () => { if (S.sway){ const c = camera(S.time), T = S.target; const d = [c.eye[0] - T[0], c.eye[1] - T[1], c.eye[2] - T[2]];
+const stopSway = () => { T('explore', { view: 'nebula' }, true); if (S.sway){ const c = camera(S.time), T = S.target; const d = [c.eye[0] - T[0], c.eye[1] - T[1], c.eye[2] - T[2]];
   S.yaw = S.gYaw = Math.atan2(d[0], d[2]); S.pitch = S.gPitch = Math.asin(Math.max(-1, Math.min(1, d[1]/Math.hypot(d[0], d[1], d[2])))); S.sway = false; sync(); } };
 canvas.addEventListener('pointerdown', e => { try { canvas.setPointerCapture(e.pointerId); } catch (_) {} pointers.set(e.pointerId, [e.clientX, e.clientY]);
   if (pointers.size === 1){ moved = 0; downAt = performance.now(); } else pinch = null; });
@@ -436,10 +437,10 @@ function zoom(f){ S.gDist = Math.max(0.07, Math.min(7, S.gDist*f)); }
 function pan(dx, dy){ const c = camera(S.time), s = 2*TANF*S.dist/Math.max(canvas.clientHeight, 1);
   for (let i = 0; i < 3; i++) S.gTarget[i] = Math.max(-0.7, Math.min(0.7, S.gTarget[i] - c.r[i]*dx*s + c.u[i]*dy*s)); }
 function tap(x, y){
-  const hit = pick(x, y); if (!hit) return; const now = performance.now();
+  const hit = pick(x, y); if (!hit) return; const now = performance.now(); T('tap_cloud', {}, true);
   S.burst = [hit.p[0], hit.p[1], hit.p[2], 1]; S.burstN = hit.n; S.burstUntil = now + 320;
   if (!S.wind){ S.wind = true; sync(); }
-  if (now - lastTap < 380){ stopSway(); S.gTarget = [hit.p[0], hit.p[1], hit.p[2] + 0.01]; S.gDist = Math.max(0.1, S.gDist*0.45); lastTap = 0; } else lastTap = now;
+  if (now - lastTap < 380){ T('fly_in', {}, true); stopSway(); S.gTarget = [hit.p[0], hit.p[1], hit.p[2] + 0.01]; S.gDist = Math.max(0.1, S.gDist*0.45); lastTap = 0; } else lastTap = now;
 }
 function sync(){
   $('btnWind').setAttribute('aria-pressed', S.wind); $('btnSway').setAttribute('aria-pressed', S.sway); $('btnBox').setAttribute('aria-pressed', S.box);
@@ -453,10 +454,12 @@ function sync(){
 $('depth').addEventListener('input', e => { const old = (zlo() + zhi())/2; S.depth = parseFloat(e.target.value); S.gTarget[2] += (zlo() + zhi())/2 - old; if (lineBuf) buildLines(); sync(); });
 if ($('light')) $('light').addEventListener('input', e => { let v = parseFloat(e.target.value); if (Math.abs(v - 1) < 0.04) v = 1;   // settle on visible light
   S.band = v; if (v !== 1){ needBand('xray'); needBand('infrared'); } sync(); });
-$('btnWind').addEventListener('click', () => { S.wind = !S.wind; sync(); });
-$('btnSway').addEventListener('click', () => { if (S.sway) stopSway(); else { S.sway = true; sync(); } });
-$('btnBox').addEventListener('click', () => { S.box = !S.box; sync(); });
-$('btnReset').addEventListener('click', () => { homeView(); });
+if ($('light')) $('light').addEventListener('change', () => T('light', { band: S.band < 0.5 ? 'xray' : S.band > 1.5 ? 'infrared' : S.band === 1 ? 'visible' : 'mixed' }));
+$('depth').addEventListener('change', () => T('depth', { depth: S.depth }));
+$('btnWind').addEventListener('click', () => { S.wind = !S.wind; sync(); T('nebula_button', { button: 'wind' }, true); });
+$('btnSway').addEventListener('click', () => { if (S.sway) stopSway(); else { S.sway = true; sync(); } T('nebula_button', { button: 'sway' }, true); });
+$('btnBox').addEventListener('click', () => { S.box = !S.box; sync(); T('nebula_button', { button: 'box' }, true); });
+$('btnReset').addEventListener('click', () => { homeView(); T('nebula_button', { button: 'reset' }, true); });
 window.addEventListener('resize', () => { if (S.gDist > 2) homeView(); });
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics context was lost. Reload the page to restart the render.'); });
 
@@ -468,7 +471,8 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The
     if (scene.star_xy){ STAR[0] = scene.star_xy[0] - 0.5; STAR[1] = 0.5 - scene.star_xy[1]; STAR[2] = 0.0; } else { S.wind = false; $('btnWind').hidden = true; }
     S.depth = scene.depth_default || 4; $('depth').value = S.depth;
     $('title').textContent = META.name; document.title = META.name + ' · relief volume';
-    CREDIT = (scene.credit ? 'Image: ' + scene.credit + '. ' : '') + 'Depth is modelled from the image' + (META.W_ly ? '; ×1 is true scale.' : '.'); $('credit').textContent = CREDIT;
+    const COUNTED = ' Visits are counted anonymously, without cookies.';
+    CREDIT = (scene.credit ? 'Image: ' + scene.credit + '. ' : '') + 'Depth is modelled from the image' + (META.W_ly ? '; ×1 is true scale.' : '.') + COUNTED; $('credit').textContent = CREDIT;
     for (const k of ['xray', 'infrared']) if (scene.bands && scene.bands[k]) BANDS[k] = Object.assign({ tex: null, req: false }, scene.bands[k]);
     if (scene.detail) DETAIL = { src: MOBILE && scene.detail.src_mobile ? scene.detail.src_mobile : scene.detail.src, rect: scene.detail.rect, tex: null, req: false, eq: 1 };
     if (!BANDS.xray && !BANDS.infrared && $('rowLight')) $('rowLight').hidden = true;

@@ -94,6 +94,24 @@ details.credit summary{cursor:pointer;padding:2px 0}
   </div>
   <details class="credit"><summary>Method and credits</summary><span id="gaiaCredit"></span></details>
 </section>
+<script>
+  // Visit and interaction counts with Vercel Web Analytics. No cookies, no personal data. At most 40 events per visit.
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  (function () {
+    var n = 0, seen = {}, secs = 0;
+    window.track = function (name, data, once) {
+      try {
+        if (once) { var k = name + JSON.stringify(data || {}); if (seen[k]) return; seen[k] = 1; }
+        if (n++ < 40) window.va('event', { name: name, data: data || {} });
+      } catch (e) {}
+    };
+    setInterval(function () {            // time with the page in view
+      if (document.visibilityState !== 'visible') return; secs++;
+      if (secs === 30 || secs === 120 || secs === 300) window.track('engaged', { seconds: secs });
+    }, 1000);
+  })();
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <script src="app.js"></script>
 <script src="gaia.js"></script>
 </body>

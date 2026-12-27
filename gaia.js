@@ -7,6 +7,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const cv = $('gaia'); if (!cv) return;
+const T = (name, data, once) => { if (window.track) window.track(name, data, once); };   // usage counts, see index.html
 const ctx = cv.getContext('2d');
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const D_NEAR = 250, D_FAR = 650;                         // distance window that is drawn, pc
@@ -44,7 +45,7 @@ function texts(){
   $('gaiaKey').innerHTML = '<span><i class="k0"></i>cluster ' + fmt(m.n_cluster) + '</span><span><i class="k1"></i>foreground ' + fmt(m.n_fore) + '</span><span><i class="k2"></i>background ' + fmt(m.n_back) + '</span>';
   $('gaiaCredit').textContent = 'Stars: ESA Gaia DR3 via MAST. Distance is 1/parallax with a +' + m.zero_point_mas + ' mas zero point; kept RUWE < 1.4 and parallax S/N > 5 (' + m.n_poor_fit_kept + ' bright stars with a poorer fit kept and flagged). ' +
     (G.gStretch > 0.5 ? 'Sky stretched ×' + G.K + ' so the field can be seen; distances are to scale. ' : 'Sky and distance on one scale: the whole Hubble field is the thin sliver at ' + Math.round(m.d_cluster_pc) + ' pc. ') +
-    (G.near + G.far) + ' stars outside ' + D_NEAR + ' to ' + D_FAR + ' pc are not drawn (' + G.near + ' nearer, ' + G.far + ' farther).';
+    (G.near + G.far) + ' stars outside ' + D_NEAR + ' to ' + D_FAR + ' pc are not drawn (' + G.near + ' nearer, ' + G.far + ' farther). Visits are counted anonymously, without cookies.';
   $('gTrue').setAttribute('aria-pressed', G.gStretch < 0.5); $('gBars').setAttribute('aria-pressed', G.bars); $('gField').setAttribute('aria-pressed', G.field);
 }
 function info(){
@@ -161,7 +162,7 @@ const stop = () => { if (G.raf){ cancelAnimationFrame(G.raf); G.raf = 0; } };
 
 // ---------------- input ----------------
 const pointers = new Map(); let moved = 0, downAt = 0, pinch = 0;
-const hold = () => { if (G.sway){ G.yaw += 0.2*Math.sin(G.t*0.3); G.sway = false; } };
+const hold = () => { T('explore', { view: 'gaia' }, true); if (G.sway){ G.yaw += 0.2*Math.sin(G.t*0.3); G.sway = false; } };
 const zoom = f => { G.zoom = Math.max(0.6, Math.min(80, G.zoom*f)); G.dirty = true; };
 cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) {} pointers.set(e.pointerId, [e.clientX, e.clientY]);
   if (pointers.size === 1){ moved = 0; downAt = performance.now(); } pinch = 0; });
@@ -185,11 +186,12 @@ function pick(x, y){
   let best = -1, bd = 24*24;
   for (const q of G.pts){ const d = (q.x - x)*(q.x - x) + (q.y - y)*(q.y - y); if (d < bd){ bd = d; best = q.i; } }
   hold(); G.sel = best; G.dirty = true; info();
+  if (best >= 0) T('gaia_star', { star: G.stars[best][11] || 'unnamed', group: ['cluster', 'foreground', 'background'][G.stars[best][5]] });
 }
-$('gTrue').addEventListener('click', () => { G.gStretch = G.gStretch > 0.5 ? 0 : 1; texts(); G.dirty = true; });
-$('gBars').addEventListener('click', () => { G.bars = !G.bars; texts(); G.dirty = true; });
-$('gField').addEventListener('click', () => { G.field = !G.field; if (G.sel >= 0 && !G.field && G.stars[G.sel][5] !== 0){ G.sel = -1; info(); } texts(); G.dirty = true; });
-$('gReset').addEventListener('click', () => { hold(); G.yaw = HOME.yaw; G.pitch = HOME.pitch; G.zoom = 1; G.gStretch = 1; texts(); G.dirty = true; });
+$('gTrue').addEventListener('click', () => { G.gStretch = G.gStretch > 0.5 ? 0 : 1; texts(); G.dirty = true; T('gaia_button', { button: 'true_scale' }, true); });
+$('gBars').addEventListener('click', () => { G.bars = !G.bars; texts(); G.dirty = true; T('gaia_button', { button: 'errors' }, true); });
+$('gField').addEventListener('click', () => { G.field = !G.field; if (G.sel >= 0 && !G.field && G.stars[G.sel][5] !== 0){ G.sel = -1; info(); } texts(); G.dirty = true; T('gaia_button', { button: 'field_stars' }, true); });
+$('gReset').addEventListener('click', () => { hold(); G.yaw = HOME.yaw; G.pitch = HOME.pitch; G.zoom = 1; G.gStretch = 1; texts(); G.dirty = true; T('gaia_button', { button: 'reset' }, true); });
 window.addEventListener('resize', () => { G.dirty = true; });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { G.dirty = true; });
 
@@ -199,6 +201,7 @@ function setTab(t, fromUser){
   document.body.dataset.tab = t;
   for (const k in tabs) if (tabs[k]){ tabs[k].setAttribute('aria-selected', k === t); tabs[k].tabIndex = k === t ? 0 : -1; }
   if (t === 'gaia'){ load(); start(); } else stop();
+  if (fromUser || t === 'gaia') T('tab', { tab: t, via: fromUser ? 'button' : 'link' });
   if (fromUser) try { history.replaceState(null, '', t === 'gaia' ? '#gaia' : location.pathname + location.search); } catch (_) {}
 }
 if (tabs.nebula) tabs.nebula.addEventListener('click', () => setTab('nebula', true));

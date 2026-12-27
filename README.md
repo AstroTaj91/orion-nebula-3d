@@ -30,6 +30,10 @@ The Hubble frame was tied to the sky with Gaia positions: 656 stars, 0.17 arcsec
 
 The X-ray pulse of the central star, theta1 Ori C, uses the range (0.26 to 0.41 counts/s) and 15.4 day period measured with ROSAT by Gagné, Caillault, Stauffer & Linsky (1997, ApJ 478, L87), drawn as a plain sine and sped up to 8 seconds. Its 1060 G field is from Gagné et al. (2005, ApJ 628, 986).
 
+## Analytics
+
+The live site counts visits and a few interactions (tab opened, light band chosen, zoom into the core, star tapped, time in view) with Vercel Web Analytics. It sets no cookies and collects no personal data. The `/v0.1/` snapshot is not instrumented.
+
 ## Versions
 
 `/v0.1/` is the unchanged output of nebula-relief v0.1.0 (https://github.com/AstroTaj91/nebula-relief), as described in the software paper. The front page adds the light slider, the core tile and the Gaia tab.
