@@ -10,7 +10,7 @@ Two tabs:
 The Gaia tab has two more controls:
 
 - **Telescopes slider.** Gaia measures distance from two sides of Earth's orbit, 2 AU apart. The slider moves two Gaia-grade telescopes up to 200 AU apart. At 2 AU you see the real data. Wider settings are a labelled simulation: every error shrinks as 2 AU divided by the separation, and each cluster member settles toward an assumed depth drawn from the cluster's spread on the sky (the cluster is taken to be as deep as it is wide). At about 55 AU the typical error (0.6 pc) matches the nebula's modelled depth.
-- **Hidden.** 889 Chandra X-ray stars that Gaia cannot place (605 it does not see at all). 66% of them sit behind heavy gas (log N_H above 22), against 18% of the stars Gaia can place. Their distances are unknown, so they are drawn on the image plane, coloured by the gas in front. X-ray absorption does not order stars in depth: Gaia's foreground, cluster and background stars overlap in it.
+- **Hidden.** 605 stars that Chandra sees in X-rays, and that have an optical or infrared counterpart, but that Gaia cannot place (324 it does not see at all). Of the 578 with a gas measurement, 58% sit behind heavy gas (log N_H above 22), against 18% of the stars Gaia can place. Another 284 unmatched X-ray sources have no optical or infrared counterpart and are left out, because the survey team judged many of them likely background galaxies (Getman et al. 2005, ApJS 160, 353). Their distances are unknown, so they are drawn on the image plane, coloured by the gas in front. X-ray absorption does not order stars in depth: Gaia's foreground, cluster and background stars overlap in it.
 
 The depth of the nebula is a model, not a measurement. X-ray and infrared images are draped on the depth model built from visible light.
 
@@ -30,7 +30,7 @@ The depth of the nebula is a model, not a measurement. X-ray and infrared images
 | `band_infrared.jpg` | 2MASS J, H, K via NASA SkyView | Reprojected to the Hubble frame; K, H, J as red, green, blue |
 | `band_xray.jpg` | Chandra ACIS-I ObsID 4395 (COUP, 100 ks, 2003), NASA/CXC, from HEASARC | Events binned on the Hubble frame in 0.5-1.7, 1.7-2.8 and 2.8-8 keV as red, green, blue |
 | `stars.json`, `plane_1024.jpg` | ESA Gaia DR3, cone search at MAST | Zero point +0.017 mas; RUWE < 1.4 and parallax S/N > 5; members by parallax and proper motion |
-| `stars.json` (`hidden`) | Chandra Orion Ultradeep Project catalogue (Getman et al. 2005), HEASARC table `coup` | Sources with no good-parallax Gaia star within 1 arcsec; log N_H from the catalogue's spectral fits; dimming uses N_H/A_V = 1.39e21 cm^-2 per mag (arXiv:1606.07065) |
+| `stars.json` (`hidden`) | Chandra Orion Ultradeep Project catalogue (Getman et al. 2005), HEASARC table `coup` | Sources with an optical or infrared counterpart and no good-parallax Gaia star within 1 arcsec; log N_H from the catalogue's spectral fits; dimming uses N_H/A_V = 1.39e21 cm^-2 per mag (arXiv:1606.07065) |
 
 The Hubble frame was tied to the sky with Gaia positions: 656 stars, 0.17 arcsec RMS. 2MASS lands within 0.05 arcsec of Gaia on that frame (0.4 arcsec scatter); the Chandra image was shifted by its measured 0.8 arcsec offset.
 

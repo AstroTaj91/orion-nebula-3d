@@ -7,7 +7,7 @@
    - Telescope slider. At 2 AU (Gaia) the view is the real data. Beyond that it is a simulation: each error shrinks as
      2 AU / separation, and cluster members settle toward an ASSUMED depth (the cluster taken to be as deep as it is wide).
      The noise is not re-drawn: it is each star's real Gaia offset from its assumed depth, scaled down.
-   - Hidden stars. Chandra X-ray sources that Gaia cannot place: [u, v, log N_H, COUP number, 1 if Gaia has no source].
+   - Hidden stars. Chandra X-ray sources with an optical or infrared counterpart that Gaia cannot place: [u, v, log N_H, COUP number, 1 if Gaia has no source].
      They have no distance, so they are drawn on the image plane. */
 (() => {
 'use strict';
@@ -82,7 +82,7 @@ function texts(){
   const ref = Math.abs(Math.log(au/10.4)) < 0.12 ? ' (about Jupiter\'s orbit, side to side)' : Math.abs(Math.log(au/60.1)) < 0.12 ? ' (about Neptune\'s orbit, side to side)' : '';
   if (G.topic === 'hidden' && G.hidden && G.hid.length)
     $('gaiaNote').innerHTML = '<b>× ' + fmt(m.n_hidden) + ' more stars</b> show up in Chandra X-rays, but Gaia cannot place them (' + fmt(m.n_hidden_unseen) + ' it does not see at all). ' +
-      Math.round(m.hidden_heavy_share*100) + '% sit behind heavy gas, against ' + Math.round(m.placed_heavy_share*100) + '% of the stars Gaia can place. Their distances are unknown, so they are drawn on the image. Redder means more gas in front.';
+      'Of those with a gas measurement, ' + Math.round(m.hidden_heavy_share*100) + '% sit behind heavy gas, against ' + Math.round(m.placed_heavy_share*100) + '% of the stars Gaia can place. Their distances are unknown, so they are drawn on the image. Redder means more gas in front.';
   else if (au > AU_GAIA*1.01)
     $('gaiaNote').innerHTML = '<b>Simulation.</b> Two Gaia-grade telescopes <b>' + auTxt + ' AU</b> apart' + ref + ' would know a typical star to <b>±' + fe(e) + ' pc</b>' +
       (e <= m.relief_pc*1.02 ? ', as fine as the nebula\'s ' + m.relief_pc + ' pc depth or finer. Stars could be placed inside it.' : e <= G.W ? ', smaller than the field but coarser than the nebula\'s ' + m.relief_pc + ' pc depth.' : ', still more than the whole field (' + G.W.toFixed(1) + ' pc).') +
@@ -98,7 +98,7 @@ function texts(){
     (G.gStretch > 0.5 ? 'With the real data the sky is stretched ×' + G.K + ' so the field can be seen; distances are to scale. ' : 'Sky and distance on one scale: the whole Hubble field is the thin sliver at ' + Math.round(m.d_cluster_pc) + ' pc. ') +
     (G.near + G.far) + ' stars outside ' + D_NEAR + ' to ' + D_FAR + ' pc are not drawn (' + G.near + ' nearer, ' + G.far + ' farther). ' +
     'Telescope slider: 2 AU is Gaia and shows the real data. Wider settings are a simulation: every error shrinks as 2 AU divided by the separation, at Gaia\'s precision, and each member settles toward an assumed depth drawn from the cluster\'s spread on the sky (the cluster taken to be as deep as it is wide). Past 20 AU the view closes in on the nebula, so field stars leave the frame. ' +
-    (G.hid.length ? 'Hidden stars: Chandra Orion Ultradeep Project catalogue (Getman et al. 2005) via HEASARC, with no good Gaia star within 1 arcsec. Gas in front is the X-ray absorption, log N_H; heavy means above 22. Dimming uses N_H/A_V = 1.39e21 per cm² per magnitude (arXiv:1606.07065). Some of that gas may be the star\'s own disk. ' : '') +
+    (G.hid.length ? 'Hidden stars: Chandra Orion Ultradeep Project catalogue (Getman et al. 2005) via HEASARC: sources with an optical or infrared counterpart and no good Gaia star within 1 arcsec. Another ' + m.n_no_counterpart + ' unmatched X-ray sources have no such counterpart. The survey team judged many of these likely distant galaxies (Getman et al. 2005, ApJS 160, 353), so they are left out. Gas in front is the X-ray absorption, log N_H; heavy means above 22. Dimming uses N_H/A_V = 1.39e21 per cm² per magnitude (arXiv:1606.07065). Some of that gas may be the star\'s own disk. ' : '') +
     'Visits are counted anonymously, without cookies.';
   $('gTrue').setAttribute('aria-pressed', G.gStretch < 0.5); $('gBars').setAttribute('aria-pressed', G.bars); $('gField').setAttribute('aria-pressed', G.field);
 }
