@@ -294,18 +294,26 @@ window.addEventListener('resize', () => { G.dirty = true; });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { G.dirty = true; });
 
 // ---------------- tabs ----------------
-const tabs = { nebula: $('tabNebula'), gaia: $('tabGaia') };
+// Orion and Gaia share the page. Carina is another scene for the same viewer, so switching to or from it reloads.
+const CARINA = location.hash === '#carina';
+const tabs = { nebula: $('tabNebula'), gaia: $('tabGaia'), carina: $('tabCarina') };
+const reloadAt = hash => { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (_) {} location.reload(); };
 function setTab(t, fromUser){
   document.body.dataset.tab = t;
-  for (const k in tabs) if (tabs[k]){ tabs[k].setAttribute('aria-selected', k === t); tabs[k].tabIndex = k === t ? 0 : -1; }
+  const sel = CARINA && t === 'nebula' ? 'carina' : t;
+  for (const k in tabs) if (tabs[k]){ tabs[k].setAttribute('aria-selected', k === sel); tabs[k].tabIndex = k === sel ? 0 : -1; }
   if (t === 'gaia'){ load(); start(); } else stop();
-  if (fromUser || t === 'gaia') T('tab', { tab: t, via: fromUser ? 'button' : 'link' });
+  if (fromUser || t === 'gaia' || CARINA) T('tab', { tab: sel, via: fromUser ? 'button' : 'link' });
   if (fromUser) try { history.replaceState(null, '', t === 'gaia' ? '#gaia' : location.pathname + location.search); } catch (_) {}
 }
-if (tabs.nebula) tabs.nebula.addEventListener('click', () => setTab('nebula', true));
-if (tabs.gaia) tabs.gaia.addEventListener('click', () => setTab('gaia', true));
-document.querySelector('.tabs').addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ const t = document.body.dataset.tab === 'gaia' ? 'nebula' : 'gaia'; setTab(t, true); tabs[t].focus(); } });
-window.addEventListener('hashchange', () => setTab(location.hash === '#gaia' ? 'gaia' : 'nebula', false));
+if (tabs.nebula) tabs.nebula.addEventListener('click', () => { if (CARINA) reloadAt(''); else setTab('nebula', true); });
+if (tabs.gaia) tabs.gaia.addEventListener('click', () => { if (CARINA) reloadAt('#gaia'); else setTab('gaia', true); });
+if (tabs.carina) tabs.carina.addEventListener('click', () => { if (!CARINA) reloadAt('#carina'); });
+document.querySelector('.tabs').addEventListener('keydown', e => {      // arrows move the focus; Enter or Space opens
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const list = [tabs.nebula, tabs.gaia, tabs.carina].filter(Boolean), i = list.indexOf(document.activeElement);
+  if (i >= 0){ e.preventDefault(); list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length].focus(); } });
+window.addEventListener('hashchange', () => { if ((location.hash === '#carina') !== CARINA) location.reload(); else setTab(location.hash === '#gaia' ? 'gaia' : 'nebula', false); });
 setTab(location.hash === '#gaia' ? 'gaia' : 'nebula', false);
 window.__gaia = G; window.__gaiaDraw = draw; window.__gaiaPlace = place;
 })();

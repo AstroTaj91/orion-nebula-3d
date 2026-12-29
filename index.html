@@ -47,14 +47,16 @@ button:focus-visible,input:focus-visible,#gl:focus-visible{outline:2px solid var
 details.credit summary{cursor:pointer;padding:2px 0}
 #msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:12px;color:var(--dim);pointer-events:none}
 #msg[hidden]{display:none}
+[hidden]{display:none!important}
 </style>
 </head>
 <body data-tab="nebula">
 <canvas id="gl" tabindex="0" aria-label="3D view of the nebula. Drag to orbit, pinch or scroll to zoom, tap to release gas."></canvas>
 <canvas id="gaia" tabindex="0" aria-label="Stars of the Orion Nebula field placed at their Gaia distances, each with a line showing its distance error. Drag to turn, pinch or scroll to zoom, tap a star for its numbers."></canvas>
 <nav class="tabs" role="tablist" aria-label="Views">
-  <button type="button" role="tab" id="tabNebula" aria-selected="true" aria-controls="gl">Nebula</button>
+  <button type="button" role="tab" id="tabNebula" aria-selected="true" aria-controls="gl">Orion</button>
   <button type="button" role="tab" id="tabGaia" aria-selected="false" aria-controls="gaia">Gaia stars</button>
+  <button type="button" role="tab" id="tabCarina" aria-selected="false" aria-controls="gl">Carina Nebula</button>
 </nav>
 <header class="top">
   <h1 id="title">Nebula</h1>

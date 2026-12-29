@@ -1,0 +1,43 @@
+{
+ "name": "Carina \u00b7 Cosmic Cliffs",
+ "credit": "NASA, ESA, CSA, STScI (Webb NIRCam)",
+ "color": "color.jpg",
+ "color_hi": "color_hi.jpg",
+ "depth": "depth.png",
+ "depth_n": 768,
+ "zmin": -0.1230183135009819,
+ "zmax": 0.12869346898685016,
+ "star_xy": [
+  0.5,
+  -0.09715760015870473
+ ],
+ "picture_half": [
+  0.5,
+  0.28961181640625
+ ],
+ "width_pc": 4.877322594698154,
+ "width_ly": 15.9078753748675,
+ "distance_pc": 2300.0,
+ "depth_default": 2.0,
+ "depth_is_modelled": true,
+ "model": {
+  "prior": {
+   "type": "blister",
+   "floor_pc": 0.5,
+   "rise_pc": 1.2,
+   "scale_pc": 3.0
+  },
+  "relief": {
+   "mode": "shading",
+   "gain": 1.9,
+   "mid_pc": 0.16,
+   "fine_pc": 0.05,
+   "dust_pc": 0.08,
+   "fade_level": 0.06
+  }
+ },
+ "generator": "nebula-relief 0.1.0",
+ "show_star": false,
+ "wind": false,
+ "note": "Depth is a model: the cliffs are a cavity wall lit from stars above the frame, and the sky is set flat behind them."
+}

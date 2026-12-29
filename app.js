@@ -12,6 +12,9 @@ const STAR = [9, 9, 9];                                        // box coords: x 
 const FOV = 34 * Math.PI / 180, TANF = Math.tan(FOV / 2);
 
 const $ = id => document.getElementById(id);
+// One viewer, two nebulae: #carina loads the scene in carina/ (the tab buttons reload the page to switch).
+const BASE = location.hash === '#carina' ? 'carina/' : '';
+const HALF = [0.5, 0.5];   // half size of the picture inside the square box (less than 0.5 where the picture is not square)
 const T = (name, data, once) => { if (window.track) window.track(name, data, once); };   // usage counts, see index.html
 const canvas = $('gl'), msg = $('msg');
 const fail = t => { msg.hidden = false; msg.textContent = t; };
@@ -20,7 +23,7 @@ if (!gl) { fail('This view needs WebGL2, which this browser does not offer. Try 
 const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NP = MOBILE ? 16000 : 40000;
-const STEPS = MOBILE ? 72 : 96;
+const STEPS = (MOBILE ? 72 : 96) * (BASE ? 2 : 1);   // the Cosmic Cliffs have long grazing paths along the ridge
 
 // ---------------- shaders ----------------
 const VS_FULL = `#version 300 es
@@ -30,14 +33,14 @@ const FS_VOL = `#version 300 es
 precision highp float; precision highp sampler2D; precision highp sampler3D;
 uniform sampler2D uColor, uHeight, uBand, uDetail; uniform sampler3D uNoise;
 uniform float uBandMix, uBandSize, uDetOn, uDetEq, uStarGain; uniform vec4 uDetRect;
-uniform vec2 uRes; uniform vec3 uEye, uRight, uUp, uFwd, uStar;
+uniform float uSolid; uniform vec2 uRes, uHalf; uniform vec3 uEye, uRight, uUp, uFwd, uStar;
 uniform float uTanF, uDepth, uZlo, uZhi, uTime, uThick, uGlow, uGlowH, uTexSize, uShift;
 out vec4 o;
 float H(vec2 xy){ return uDepth * textureLod(uHeight, vec2(xy.x + 0.5, 0.5 - xy.y), 0.0).r; }
 float erfa(float x){ float a = abs(x); float t = 1.0/(1.0 + 0.3275911*a);
   float y = 1.0 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t*exp(-a*a);
   return sign(x)*y; }
-float edgeFade(vec2 xy){ vec2 e = 0.5 - abs(xy); return smoothstep(0.0, 0.025, min(e.x, e.y)); }
+float edgeFade(vec2 xy){ vec2 e = uHalf - abs(xy); return smoothstep(0.0, 0.025, min(e.x, e.y)); }
 // image colour at uv. pt = size of one screen pixel in box units. bias blurs (used by the glow).
 // The full-resolution core tile takes over where the base image would be magnified;
 // uBandMix fades to another light band (X-ray or infrared), which is draped on the same depth model.
@@ -56,7 +59,7 @@ void main(){
   vec2 ndc = (gl_FragCoord.xy*2.0 - uRes)/uRes.y; ndc.y -= uShift;
   vec3 rd = normalize(uFwd + ndc.x*uTanF*uRight + ndc.y*uTanF*uUp);
   vec3 inv = 1.0/rd;
-  vec3 ta = (vec3(-0.5,-0.5,uZlo) - uEye)*inv, tb = (vec3(0.5,0.5,uZhi) - uEye)*inv;
+  vec3 ta = (vec3(-uHalf,uZlo) - uEye)*inv, tb = (vec3(uHalf,uZhi) - uEye)*inv;
   vec3 tmn = min(ta,tb), tmx = max(ta,tb);
   float tn = max(max(tmn.x,tmn.y), max(tmn.z, 0.0)), tf = min(min(tmx.x,tmx.y), tmx.z);
   vec3 C = vec3(0.0); float T = 1.0;
@@ -78,6 +81,7 @@ void main(){
         float a = abs(dd) > 1e-6 ? ds/abs(dd)*0.5*abs(erfa(d1/uThick) - erfa(d0/uThick))
                                  : ds*exp(-(d0*d0)/(uThick*uThick))/(uThick*1.7724539);
         float pt = px*(t + ds);
+        if (d0 > 0.0 && d1 <= 0.0) a = max(a, uSolid);        // a steep wall stays solid when seen at a grazing angle
         if (a > 2e-3){
           float f = abs(dd) > 1e-6 ? clamp(d0/(d0 - d1), 0.0, 1.0) : 0.5;
           vec3 ps = mix(p, p1, f);
@@ -256,7 +260,7 @@ function rayAt(cx, cy, cam){
 }
 function pick(cx, cy){   // first hit of the pointer ray with the cloud face
   const cam = camera(S.time), rd = rayAt(cx, cy, cam), e = cam.eye;
-  let tn = 0, tf = 1e9; const lo = [-0.5, -0.5, zlo()], hi = [0.5, 0.5, zhi()];
+  let tn = 0, tf = 1e9; const lo = [-HALF[0], -HALF[1], zlo()], hi = [HALF[0], HALF[1], zhi()];
   for (let i = 0; i < 3; i++){ const a = (lo[i] - e[i])/rd[i], b = (hi[i] - e[i])/rd[i]; tn = Math.max(tn, Math.min(a, b)); tf = Math.min(tf, Math.max(a, b)); }
   if (tf <= tn) return null;
   const n = 500, dt = (tf - tn)/n;
@@ -295,12 +299,12 @@ const starGain = () => { if (S.band >= 1 || !META.hasStar) return 1; const m = b
 const bandMix = () => { const b = BANDS[bandKey()]; return b && b.tex ? Math.min(1, Math.abs(S.band - 1)) : 0; };
 let vaoEmpty, lineVao, lineBuf, lineCount = 0, pBuf = [], pVao = [], pSrc = 0;
 function buildLines(){
-  const a = -0.5, b = 0.5, lo = zlo(), hi = zhi(), v = [];
+  const a = -HALF[0], b = HALF[0], c = -HALF[1], d = HALF[1], lo = zlo(), hi = zhi(), v = [];
   const E = (x0, y0, z0, x1, y1, z1) => v.push(x0, y0, z0, x1, y1, z1);
-  for (const z of [lo, hi]){ E(a, a, z, b, a, z); E(b, a, z, b, b, z); E(b, b, z, a, b, z); E(a, b, z, a, a, z); }
-  for (const [x, y] of [[a, a], [b, a], [b, b], [a, b]]) E(x, y, lo, x, y, hi);
+  for (const z of [lo, hi]){ E(a, c, z, b, c, z); E(b, c, z, b, d, z); E(b, d, z, a, d, z); E(a, d, z, a, c, z); }
+  for (const [x, y] of [[a, c], [b, c], [b, d], [a, d]]) E(x, y, lo, x, y, hi);
   const tk = 0.018;   // tick marks every quarter along the front-bottom edges, like a plot frame
-  for (let i = 1; i < 4; i++){ const s = a + i*0.25; E(s, a, hi, s, a - tk, hi); E(a, s, hi, a - tk, s, hi); E(b, s, hi, b + tk, s, hi); E(s, b, hi, s, b + tk, hi); }
+  for (let i = 1; i < 4; i++){ const s = a + i*(b - a)/4, q = c + i*(d - c)/4; E(s, c, hi, s, c - tk, hi); E(a, q, hi, a - tk, q, hi); E(b, q, hi, b + tk, q, hi); E(s, d, hi, s, d + tk, hi); }
   lineCount = v.length/3; gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
 }
 function setup(colorImg, heightImg){
@@ -387,10 +391,10 @@ function frame(now){
     gl.uniform1i(u.uColor, 0); gl.uniform1i(u.uHeight, 1); gl.uniform1i(u.uNoise, 2);
     gl.uniform2f(u.uRes, W, Hh); gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uRight, cam.r); gl.uniform3fv(u.uUp, cam.u); gl.uniform3fv(u.uFwd, cam.f); gl.uniform3fv(u.uStar, STAR);
     gl.uniform1f(u.uTanF, TANF); gl.uniform1f(u.uDepth, S.depth); gl.uniform1f(u.uZlo, zlo()); gl.uniform1f(u.uZhi, zhi()); gl.uniform1f(u.uTime, S.time);
-    gl.uniform1f(u.uThick, 0.004); gl.uniform1f(u.uGlow, 0.30); gl.uniform1f(u.uGlowH, 0.012 + 0.014*S.depth); gl.uniform1f(u.uTexSize, texSize); gl.uniform1f(u.uShift, shift());
+    gl.uniform1f(u.uThick, 0.004); gl.uniform1f(u.uGlow, 0.30); gl.uniform1f(u.uGlowH, 0.012 + 0.014*S.depth); gl.uniform1f(u.uTexSize, texSize); gl.uniform1f(u.uShift, shift()); gl.uniform2fv(u.uHalf, HALF); gl.uniform1f(u.uSolid, BASE ? 1.2 : 0.0);
     const b = BANDS[bandKey()], d = DETAIL && DETAIL.tex ? DETAIL : null;
     gl.uniform1i(u.uBand, 3); gl.uniform1i(u.uDetail, 4); gl.uniform1f(u.uBandMix, bandMix()); gl.uniform1f(u.uBandSize, b && b.size ? b.size : 2048);
-    gl.uniform1f(u.uStarGain, starGain()); gl.uniform1f(u.uDetOn, d ? 1 : 0); gl.uniform1f(u.uDetEq, d ? d.eq : 1); gl.uniform4fv(u.uDetRect, d ? d.rect : [0, 0, 1, 1]); }
+    gl.uniform1f(u.uStarGain, META.showStar ? starGain() : 0); gl.uniform1f(u.uDetOn, d ? 1 : 0); gl.uniform1f(u.uDetEq, d ? d.eq : 1); gl.uniform4fv(u.uDetRect, d ? d.rect : [0, 0, 1, 1]); }
   gl.bindVertexArray(vaoEmpty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   // 3) frame box
   gl.enable(gl.BLEND);
@@ -439,7 +443,7 @@ function pan(dx, dy){ const c = camera(S.time), s = 2*TANF*S.dist/Math.max(canva
 function tap(x, y){
   const hit = pick(x, y); if (!hit) return; const now = performance.now(); T('tap_cloud', {}, true);
   S.burst = [hit.p[0], hit.p[1], hit.p[2], 1]; S.burstN = hit.n; S.burstUntil = now + 320;
-  if (!S.wind){ S.wind = true; sync(); }
+  if (!S.wind && !META.noWind){ S.wind = true; sync(); }
   if (now - lastTap < 380){ T('fly_in', {}, true); stopSway(); S.gTarget = [hit.p[0], hit.p[1], hit.p[2] + 0.01]; S.gDist = Math.max(0.1, S.gDist*0.45); lastTap = 0; } else lastTap = now;
 }
 function sync(){
@@ -466,19 +470,22 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The
 // ---------------- boot ----------------
 (async () => {
   try {
-    const scene = await (await fetch('scene.json')).json();
+    const scene = await (await fetch(BASE + 'scene.json')).json();
     Object.assign(META, { zmin: scene.zmin, zmax: scene.zmax, W_ly: scene.width_ly, HN: scene.depth_n || 768, name: scene.name || 'Nebula', hasStar: !!scene.star_xy });
     if (scene.star_xy){ STAR[0] = scene.star_xy[0] - 0.5; STAR[1] = 0.5 - scene.star_xy[1]; STAR[2] = 0.0; } else { S.wind = false; $('btnWind').hidden = true; }
+    META.showStar = scene.show_star !== false; META.noWind = scene.wind === false;
+    if (META.noWind){ S.wind = false; $('btnWind').hidden = true; const h = document.querySelector('.top .hint.only-nebula'); if (h) h.textContent = 'Drag to orbit. Pinch or scroll to zoom. Double-tap to fly in.'; }
+    if (scene.picture_half){ HALF[0] = scene.picture_half[0]; HALF[1] = scene.picture_half[1]; }
     S.depth = scene.depth_default || 4; $('depth').value = S.depth;
     $('title').textContent = META.name; document.title = META.name + ' · relief volume';
     const COUNTED = ' Visits are counted anonymously, without cookies.';
-    CREDIT = (scene.credit ? 'Image: ' + scene.credit + '. ' : '') + 'Depth is modelled from the image' + (META.W_ly ? '; ×1 is true scale.' : '.') + COUNTED; $('credit').textContent = CREDIT;
+    CREDIT = (scene.credit ? 'Image: ' + scene.credit + '. ' : '') + (scene.note || 'Depth is modelled from the image' + (META.W_ly ? '; ×1 is true scale.' : '.')) + COUNTED; $('credit').textContent = CREDIT;
     for (const k of ['xray', 'infrared']) if (scene.bands && scene.bands[k]) BANDS[k] = Object.assign({ tex: null, req: false }, scene.bands[k]);
     if (scene.detail) DETAIL = { src: MOBILE && scene.detail.src_mobile ? scene.detail.src_mobile : scene.detail.src, rect: scene.detail.rect, tex: null, req: false, eq: 1 };
-    if (!BANDS.xray && !BANDS.infrared && $('rowLight')) $('rowLight').hidden = true;
+    if (!BANDS.xray && !BANDS.infrared && $('rowLight')){ $('rowLight').hidden = true; $('lightEnds').hidden = true; }
     const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     const colorSrc = (!MOBILE && maxTex >= 8192 && scene.color_hi) ? scene.color_hi : scene.color;
-    const [colorImg, heightImg] = await Promise.all([loadImage(colorSrc), loadImage(scene.depth || 'depth.png')]);
+    const [colorImg, heightImg] = await Promise.all([loadImage(BASE + colorSrc), loadImage(BASE + (scene.depth || 'depth.png'))]);
     setup(colorImg, heightImg); sync(); homeView();
     const V = window.ORION_VIEW;   // optional starting view for embeds and tests: {yaw, pitch, dist, target, depth, sway, time}
     if (V){ if (V.depth){ S.depth = V.depth; buildLines(); sync(); homeView(); } S.sway = !!V.sway; if (V.wind === false) S.wind = false; sync();
