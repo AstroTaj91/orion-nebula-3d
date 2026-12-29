@@ -2,6 +2,8 @@
 
 An interactive 3D view of the Orion Nebula. Live at https://orion-nebula-3d.vercel.app
 
+**DOI:** [10.5281/zenodo.25728624](https://doi.org/10.5281/zenodo.25728624) (paper and archive, all versions). Code for the tool: https://github.com/AstroTaj91/nebula-relief
+
 Two tabs:
 
 - **Nebula.** One Hubble image turned into a relief volume you can orbit and fly into. A Light slider fades between X-ray, visible and infrared. Zooming into the core loads a full-resolution tile.
