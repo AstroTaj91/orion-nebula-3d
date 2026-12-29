@@ -16,6 +16,13 @@ The Gaia tab has two more controls:
 
 The depth of the nebula is a model, not a measurement. X-ray and infrared images are draped on the depth model built from visible light.
 
+## Carina (Cosmic Cliffs)
+
+Two more tabs, built by `tools/build_carina.py` then `tools/carina_layers.py`.
+
+- **Carina** (`#carina`). The Webb near-infrared picture as a relief volume, with a Light slider to Hubble visible light (48% of the frame) and Chandra X-rays (ObsID 13613, 83% of the frame). Depth is mostly assumed: a cavity wall lit from 1.5 pc above the frame, with the sky set flat behind it. The method has not been validated on real infrared pictures.
+- **Carina stars** (`#carina-stars`). Gaia DR4 stars in the frame. A typical star near Carina is known only to about 200 pc, so Gaia separates many foreground stars but cannot place anything in depth.
+
 ## What Gaia can and cannot do here
 
 - Cluster distance from 994 members: 395 ± 3 pc (DR4, RUWE < 1.15 members, 0.02 mas systematic floor).

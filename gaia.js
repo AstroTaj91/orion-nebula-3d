@@ -16,7 +16,8 @@ const cv = $('gaia'); if (!cv) return;
 const T = (name, data, once) => { if (window.track) window.track(name, data, once); };   // usage counts, see index.html
 const ctx = cv.getContext('2d');
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const D_NEAR = 250, D_FAR = 650;                         // distance window drawn with the real data, pc
+const CARINA = location.hash.startsWith('#carina');      // the same view draws either nebula's stars
+let D_NEAR = 250, D_FAR = 650;                           // distance window drawn with the real data, pc
 let AU_TRUE = 50;   // separation where the typical error matches the model depth; set from the data on load
 const AU_GAIA = 2, AU_MAX = 200, AU_OPEN = 20;   // Gaia's baseline; slider end; where the view starts and stops closing in
 const HCOL = ['#ffd9df', '#ff8fa6', '#ff3d6e', '#b9b4ad'];     // hidden stars: light, medium, heavy gas in front; grey = not measured
@@ -32,6 +33,7 @@ const sim = () => G.au > AU_GAIA*1.01;
 // The drawn window follows the telescope separation. Up to 20 AU it stays put while the errors shrink.
 // From 20 to 55 AU it closes in on the nebula until sky and distance share one scale. Beyond that it holds.
 function win(au){
+  if (CARINA) return { f: 1, H: (D_FAR - D_NEAR)/2, near: D_NEAR, far: D_FAR, K: (D_FAR - D_NEAR)/2/G.W };   // fixed window, errors are far wider than Orion's
   const t = Math.max(0, Math.min(1, Math.log(au/AU_OPEN)/Math.log(AU_TRUE/AU_OPEN)));
   const H = 200*Math.pow(1.25*G.W/200, t);                 // pc; 200 gives the 250 to 650 pc window
   return { f: AU_GAIA/au, H, near: G.d0 - 0.71*H, far: G.d0 + 1.29*H, K: Math.max(1, H/G.W) };
@@ -59,9 +61,13 @@ const greek = s => s.replace('theta1', 'θ¹').replace('theta2', 'θ²');
 // ---------------- data ----------------
 function load(){
   if (G.ready || G.loading) return; G.loading = true;
-  const im = new Image(); im.onload = () => { G.img = im; G.dirty = true; }; im.src = 'plane_1024.jpg';
-  fetch('stars.json').then(r => { if (!r.ok) throw new Error('stars.json ' + r.status); return r.json(); }).then(j => {
+  const im = new Image(); im.onload = () => { G.img = im; G.dirty = true; }; im.src = CARINA ? 'carina/plane_1024.png' : 'plane_1024.jpg';
+  fetch(CARINA ? 'carina/stars.json' : 'stars.json').then(r => { if (!r.ok) throw new Error('stars.json ' + r.status); return r.json(); }).then(j => {
     G.meta = j.meta; G.d0 = j.meta.d_cluster_pc;
+    if (j.meta.window_pc) [D_NEAR, D_FAR] = j.meta.window_pc;
+    if (CARINA){ $('rowAu').hidden = true; $('auEnds').hidden = true;      // no telescope simulation here: it needs assumed depths we have not set
+      const h = document.querySelector('.top .hint.only-gaia'); if (h) h.textContent = 'Dot: a star at its measured distance. Line: its error (1 sigma). Drag to turn, tap a star.';
+      cv.setAttribute('aria-label', 'Stars in the Carina Cosmic Cliffs field at their Gaia distances, each with a line showing its distance error.'); }
     AU_TRUE = Math.round(AU_GAIA*j.meta.sig_med_pc/j.meta.relief_pc);
     G.W = 2*G.d0*Math.tan(j.meta.fov_arcmin/60*Math.PI/180/2);            // width of the field at the cluster distance, pc
     G.K = Math.round(0.5*(D_FAR - D_NEAR)/G.W);                           // sky stretch that makes the field half as wide as the distance window
@@ -79,6 +85,7 @@ function load(){
 }
 function texts(){
   const m = G.meta; if (!m) return;
+  if (CARINA) return carinaTexts(m);
   $('gaiaSub').textContent = 'Gaia DR4 · ' + fmt(m.n_good) + ' stars · cluster at ' + Math.round(m.d_cluster_pc) + ' ± ' + Math.round(m.d_cluster_err_pc) + ' pc';
   const au = G.gAu, e = m.sig_med_pc*AU_GAIA/au, auTxt = au < 9.95 ? au.toFixed(1) : String(Math.round(au));
   const ref = Math.abs(Math.log(au/10.4)) < 0.12 ? ' (about Jupiter\'s orbit, side to side)' : Math.abs(Math.log(au/60.1)) < 0.12 ? ' (about Neptune\'s orbit, side to side)' : '';
@@ -104,6 +111,19 @@ function texts(){
     'Visits are counted anonymously, without cookies.';
   $('gTrue').setAttribute('aria-pressed', G.gStretch < 0.5); $('gBars').setAttribute('aria-pressed', G.bars); $('gField').setAttribute('aria-pressed', G.field);
 }
+function carinaTexts(m){
+  $('gaiaSub').textContent = 'Gaia DR4 · ' + fmt(m.n_good) + ' stars · Carina at ' + fmt(m.d_cluster_pc) + ' ± ' + fmt(m.d_cluster_err_pc) + ' pc';
+  $('gaiaNote').innerHTML = G.topic === 'hidden' && G.hidden && G.hid.length
+    ? '<b>× ' + fmt(m.n_hidden) + ' more stars</b> show up in Chandra X-rays, but Gaia has no usable distance for them (' + fmt(m.n_hidden_unseen) + ' it does not see at all). Their distances are unknown, so they are drawn on the picture.'
+    : 'Gaia separates many foreground and background stars from those near Carina. But a typical star near Carina is known only to <b>±' + Math.round(m.sig_med_pc) + ' pc</b>, far more than the few parsecs the cliffs span, so Gaia cannot place a star in depth here.';
+  if ($('gHidden')) $('gHidden').setAttribute('aria-pressed', G.hidden);
+  $('gaiaKey').innerHTML = '<span><i class="k0"></i>near Carina ' + fmt(m.n_cluster) + '</span><span><i class="k1"></i>foreground ' + fmt(m.n_fore) + '</span><span><i class="k2"></i>background ' + fmt(m.n_back) + '</span>' +
+    (G.hidden && G.hid.length ? '<span class="k3">× hidden ' + fmt(m.n_hidden) + '</span>' : '');
+  $('gaiaCredit').textContent = 'Stars: ESA Gaia DR4, from the ESA Gaia Archive. Distance is 1/parallax with the tentative DR4 zero point of +' + m.zero_point_mas + ' mas; kept RUWE < 1.4 and parallax S/N > 5, errors widened ' + m.widen_factor + '× for RUWE of 1.15 or more (a factor measured in the Orion field). Near Carina means parallax and proper motion that match the group. ' +
+    (G.gStretch > 0.5 ? 'The sky is stretched ×' + G.K + ' so the picture can be seen; distances are to scale. ' : 'Sky and distance on one scale: the whole picture is the thin sliver at ' + fmt(m.d_cluster_pc) + ' pc. ') +
+    (G.near + G.far) + ' stars outside ' + D_NEAR + ' to ' + D_FAR + ' pc are not drawn. Picture: NASA, ESA, CSA, STScI (Webb). Hidden stars: Chandra X-ray catalogue of the region (Preibisch et al. 2014) via HEASARC, sources with an infrared counterpart and no usable Gaia star within 1 arcsec. Visits are counted anonymously, without cookies.';
+  $('gTrue').setAttribute('aria-pressed', G.gStretch < 0.5); $('gBars').setAttribute('aria-pressed', G.bars); $('gField').setAttribute('aria-pressed', G.field);
+}
 function info(){
   const s = G.stars[G.sel], el = $('gaiaInfo'), h = G.hid[G.selH];
   if (h && G.hidden){
@@ -111,10 +131,11 @@ function info(){
     if (h[2] != null){ const av = Math.pow(10, h[2])/1.39e21, fac = Math.pow(10, 0.4*av);
       const times = fac < 1.5 ? 'almost none' : fac >= 1e12 ? 'more than a trillion times' : 'about ' + fmt(Number(fac.toPrecision(1))) + ' times';
       gas = 'gas in front: log N_H ' + h[2].toFixed(1) + (fac < 1.5 ? ', which dims visible light very little' : ', enough to dim visible light ' + times); }
+    if (CARINA){ el.innerHTML = '<b>Chandra source ' + h[3] + '</b> · seen in X-rays · ' + (h[4] ? 'no Gaia source' : 'Gaia sees it but has no usable distance') + ' · distance unknown'; return; }
     el.innerHTML = '<b>COUP ' + h[3] + '</b> · seen in X-rays by Chandra · ' + (h[4] ? 'no Gaia source' : 'Gaia sees it but has no usable distance') + ' · ' + gas + ' · distance unknown';
     return; }
   if (!s){ el.textContent = ''; return; }
-  const cls = ['cluster member', 'foreground star', 'background star'][s[5]];
+  const cls = [CARINA ? 'near Carina' : 'cluster member', 'foreground star', 'background star'][s[5]];
   el.innerHTML = '<b>' + (s[11] ? greek(s[11]) : 'Gaia DR4 ' + s[10]) + '</b> · ' + s[2].toFixed(0) + ' pc (+' + (s[4] - s[2]).toFixed(0) + ' −' + (s[2] - s[3]).toFixed(0) + ') · ' + cls +
     (s[6] != null ? ' · G ' + s[6].toFixed(1) : '') + (s[9] ? ' · fit flagged (RUWE ≥ 1.4)' : '') +
     (G.gAu > AU_GAIA*1.01 ? ' · simulated at ' + Math.round(G.gAu) + ' AU: ±' + fe((s[4] - s[3])/2*AU_GAIA/G.gAu) + ' pc' : '') +
@@ -154,7 +175,7 @@ function draw(){
   const a0 = P(0, yAx, G.d0 - near), a1 = P(0, yAx, G.d0 - far);
   ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(233,228,220,.45)'; ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
   ctx.font = '10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  let step = 100; for (const c of [0.2, 0.5, 1, 2, 5, 10, 20, 50]) if (Math.abs(s*c*ax[2]) > 46){ step = c; break; }
+  let step = 100; for (const c of [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]) if (Math.abs(s*c*ax[2]) > 46){ step = c; break; }
   const t0 = Math.ceil(near/step - 1e-9)*step, up = P(0, yAx + 1, 0), o0 = P(0, yAx, 0), ux = up[0] - o0[0], uy = up[1] - o0[1], ul = Math.hypot(ux, uy) || 1;
   const label = (t, x, y, col) => { ctx.lineWidth = 3; ctx.strokeStyle = BG; ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); };
   for (let d = t0; d <= far + 1e-9; d += step){
@@ -165,7 +186,7 @@ function draw(){
   ctx.textAlign = earthLeft ? 'left' : 'right'; label(earthLeft ? '← Earth' : 'Earth →', a0[0], a0[1] + 22, DIM);
   ctx.textAlign = earthLeft ? 'right' : 'left'; label(earthLeft ? 'farther →' : '← farther', a1[0], a1[1] + 22, DIM);
   { const p = P(0, yAx, 0); ctx.strokeStyle = COL[0]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1] + 5); ctx.lineTo(p[0], p[1] - 5); ctx.stroke();
-    ctx.textAlign = 'center'; label('nebula ' + Math.round(G.d0) + ' pc', p[0], p[1] + 22, COL[0]); }
+    ctx.textAlign = 'center'; label((CARINA ? 'Carina ' : 'nebula ') + Math.round(G.d0) + ' pc', p[0], p[1] + 22, COL[0]); }
 
   // stars: screen position, ends of the error line, which side of the image plane
   const pts = G.pts; pts.length = 0;
@@ -191,11 +212,13 @@ function draw(){
   };
   group(false);
   // the Hubble image as a plane at the cluster distance
-  const O = P(-half, half, 0), ex = P(half, half, 0), ey = P(-half, -half, 0), br = P(half, -half, 0);
+  const O = P(-half, half, 0), ex = P(half, half, 0), ey = P(-half, -half, 0);
+  const hy = G.meta.picture_half ? half*2*G.meta.picture_half[1] : half;
+  const c0 = P(-half, hy, 0), c1 = P(half, hy, 0), c2 = P(half, -hy, 0), c3 = P(-half, -hy, 0);
   if (G.img){ const N = G.img.naturalWidth; ctx.save(); ctx.globalAlpha = 0.9;
     ctx.setTransform(dpr*(ex[0] - O[0])/N, dpr*(ex[1] - O[1])/N, dpr*(ey[0] - O[0])/N, dpr*(ey[1] - O[1])/N, dpr*O[0], dpr*O[1]);
     ctx.drawImage(G.img, 0, 0); ctx.restore(); }
-  ctx.strokeStyle = 'rgba(233,228,220,.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(O[0], O[1]); ctx.lineTo(ex[0], ex[1]); ctx.lineTo(br[0], br[1]); ctx.lineTo(ey[0], ey[1]); ctx.closePath(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(233,228,220,.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]); ctx.closePath(); ctx.stroke();
   // hidden stars: X-ray sources with no Gaia distance, drawn as crosses on the image plane
   const hp = G.hpts; hp.length = 0;
   if (G.hidden && G.hid.length){
@@ -213,7 +236,7 @@ function draw(){
   group(true);
 
   // the typical error, drawn to scale above the plane
-  { const m = G.meta, top = P(0, half + 16/s, 0), e = m.sig_med_pc*f, q0 = [top[0] + dzx*e, top[1] + dzy*e], q1 = [top[0] - dzx*e, top[1] - dzy*e];
+  { const m = G.meta, top = P(0, (m.picture_half ? half*2*m.picture_half[1] : half) + 16/s, 0), e = m.sig_med_pc*f, q0 = [top[0] + dzx*e, top[1] + dzy*e], q1 = [top[0] - dzx*e, top[1] - dzy*e];
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]);
     for (const q of [q0, q1]){ ctx.moveTo(q[0], q[1] - 4); ctx.lineTo(q[0], q[1] + 4); } ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; label('typical error ±' + fe(e) + ' pc', top[0], Math.min(q0[1], q1[1]) - 6, INK);
@@ -294,26 +317,28 @@ window.addEventListener('resize', () => { G.dirty = true; });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { G.dirty = true; });
 
 // ---------------- tabs ----------------
-// Orion and Gaia share the page. Carina is another scene for the same viewer, so switching to or from it reloads.
-const CARINA = location.hash === '#carina';
-const tabs = { nebula: $('tabNebula'), gaia: $('tabGaia'), carina: $('tabCarina') };
-const reloadAt = hash => { try { history.replaceState(null, '', location.pathname + location.search + hash); } catch (_) {} location.reload(); };
-function setTab(t, fromUser){
-  document.body.dataset.tab = t;
-  const sel = CARINA && t === 'nebula' ? 'carina' : t;
-  for (const k in tabs) if (tabs[k]){ tabs[k].setAttribute('aria-selected', k === sel); tabs[k].tabIndex = k === sel ? 0 : -1; }
-  if (t === 'gaia'){ load(); start(); } else stop();
-  if (fromUser || t === 'gaia' || CARINA) T('tab', { tab: sel, via: fromUser ? 'button' : 'link' });
-  if (fromUser) try { history.replaceState(null, '', t === 'gaia' ? '#gaia' : location.pathname + location.search); } catch (_) {}
+// Each nebula has a picture view and a star view. Changing nebula reloads the page, so one viewer serves both.
+const HASH = { nebula: '', gaia: '#gaia', carina: '#carina', cstars: '#carina-stars' };
+const tabs = { nebula: $('tabNebula'), gaia: $('tabGaia'), carina: $('tabCarina'), cstars: $('tabCarinaStars') };
+const nameOf = hash => Object.keys(HASH).find(k => HASH[k] === hash) || 'nebula';
+const isStars = k => k === 'gaia' || k === 'cstars', isCarina = k => k === 'carina' || k === 'cstars';
+function show(k, via){
+  const stars = isStars(k);
+  document.body.dataset.tab = stars ? 'gaia' : 'nebula';
+  for (const t in tabs) if (tabs[t]){ tabs[t].setAttribute('aria-selected', t === k); tabs[t].tabIndex = t === k ? 0 : -1; }
+  if (stars){ load(); start(); } else stop();
+  if (via === 'button' || k !== 'nebula') T('tab', { tab: k, via });
 }
-if (tabs.nebula) tabs.nebula.addEventListener('click', () => { if (CARINA) reloadAt(''); else setTab('nebula', true); });
-if (tabs.gaia) tabs.gaia.addEventListener('click', () => { if (CARINA) reloadAt('#gaia'); else setTab('gaia', true); });
-if (tabs.carina) tabs.carina.addEventListener('click', () => { if (!CARINA) reloadAt('#carina'); });
+function go(k){
+  try { history.replaceState(null, '', location.pathname + location.search + HASH[k]); } catch (_) {}
+  if (isCarina(k) !== CARINA) location.reload(); else show(k, 'button');
+}
+for (const k in tabs) if (tabs[k]) tabs[k].addEventListener('click', () => go(k));
 document.querySelector('.tabs').addEventListener('keydown', e => {      // arrows move the focus; Enter or Space opens
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-  const list = [tabs.nebula, tabs.gaia, tabs.carina].filter(Boolean), i = list.indexOf(document.activeElement);
+  const list = Object.values(tabs).filter(Boolean), i = list.indexOf(document.activeElement);
   if (i >= 0){ e.preventDefault(); list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length].focus(); } });
-window.addEventListener('hashchange', () => { if ((location.hash === '#carina') !== CARINA) location.reload(); else setTab(location.hash === '#gaia' ? 'gaia' : 'nebula', false); });
-setTab(location.hash === '#gaia' ? 'gaia' : 'nebula', false);
+window.addEventListener('hashchange', () => { const k = nameOf(location.hash); if (isCarina(k) !== CARINA) location.reload(); else show(k, 'link'); });
+show(nameOf(location.hash), 'link');
 window.__gaia = G; window.__gaiaDraw = draw; window.__gaiaPlace = place;
 })();

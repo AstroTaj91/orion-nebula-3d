@@ -21,7 +21,8 @@ html,body{height:100%;margin:0;background:var(--space);color:var(--ink);font-fam
 body[data-tab=gaia] #gl{visibility:hidden} body[data-tab=gaia] #msg{display:none} body[data-tab=nebula] #gaia{display:none}
 body[data-tab=gaia] .only-nebula, body[data-tab=nebula] .only-gaia{display:none}
 .tabs{position:fixed;left:16px;top:12px;display:flex;gap:6px;z-index:2}
-.tabs button{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:7px 13px}
+.tabs button{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:7px 13px;white-space:nowrap}
+@media (max-width:420px){.tabs{left:10px;gap:4px}.tabs button{padding:7px 9px;font-size:10.5px}}
 .tabs button[aria-selected=true]{border-color:var(--hot);color:var(--hot)}
 .top{position:fixed;left:16px;top:52px;right:16px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 .top h1{font:500 22px/1.1 var(--display);margin:0 0 4px;letter-spacing:.01em;text-wrap:balance}
@@ -55,8 +56,9 @@ details.credit summary{cursor:pointer;padding:2px 0}
 <canvas id="gaia" tabindex="0" aria-label="Stars of the Orion Nebula field placed at their Gaia distances, each with a line showing its distance error. Drag to turn, pinch or scroll to zoom, tap a star for its numbers."></canvas>
 <nav class="tabs" role="tablist" aria-label="Views">
   <button type="button" role="tab" id="tabNebula" aria-selected="true" aria-controls="gl">Orion</button>
-  <button type="button" role="tab" id="tabGaia" aria-selected="false" aria-controls="gaia">Gaia stars</button>
-  <button type="button" role="tab" id="tabCarina" aria-selected="false" aria-controls="gl">Carina Nebula</button>
+  <button type="button" role="tab" id="tabGaia" aria-selected="false" aria-controls="gaia">Orion stars</button>
+  <button type="button" role="tab" id="tabCarina" aria-selected="false" aria-controls="gl">Carina</button>
+  <button type="button" role="tab" id="tabCarinaStars" aria-selected="false" aria-controls="gaia">Carina stars</button>
 </nav>
 <header class="top">
   <h1 id="title">Nebula</h1>

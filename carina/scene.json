@@ -39,5 +39,19 @@
  "generator": "nebula-relief 0.1.0",
  "show_star": false,
  "wind": false,
- "note": "Depth is a model: the cliffs are a cavity wall lit from stars above the frame, and the sky is set flat behind them."
+ "note": "Depth is a model: the cliffs are a cavity wall lit from stars above the frame, and the sky is set flat behind them.",
+ "base_band": 2,
+ "base_note": "Infrared: Webb NIRCam, 0.9 to 4.7 microns, shown in assigned colours.",
+ "bands": {
+  "xray": {
+   "src": "band_xray.jpg",
+   "label": "X-ray",
+   "note": "X-ray: Chandra ACIS, one 69 ks observation from 2012 (ObsID 13613), 0.5 to 7 keV, red soft to blue hard. It covers 83% of the picture; the rest is no data, not darkness. Credit NASA/CXC."
+  },
+  "visible": {
+   "src": "band_visible.jpg",
+   "label": "Visible",
+   "note": "Visible: Hubble (2006 and 2008), filters for hydrogen, oxygen and sulphur. It covers 48% of the Webb picture; black areas are no data. Credit NASA, ESA, Hubble Heritage Team (STScI/AURA)."
+  }
+ }
 }
