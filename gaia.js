@@ -1,6 +1,6 @@
-/* Gaia tab. The stars of the Hubble field at their Gaia DR3 distances, each with its 1-sigma distance error drawn as a line.
+/* Gaia tab. The stars of the Hubble field at their Gaia DR4 distances, each with its 1-sigma distance error drawn as a line.
    Plain Canvas 2D, orthographic view (so the image plane is an exact affine drawing). No libraries.
-   Data: stars.json, built from the Gaia DR3 cone service at MAST. Fields per star:
+   Data: stars.json, built by tools/build_stars_dr4.py from the ESA Gaia Archive (DR4). Fields per star:
    [u, v, d_pc, d_lo, d_hi, class (0 cluster, 1 foreground, 2 background), G, pmra_rel, pmdec_rel, poor_fit, source_id, name]
    u, v are image fractions from the top-left of the Hubble frame (north up, east left).
    Two additions:
@@ -17,7 +17,8 @@ const T = (name, data, once) => { if (window.track) window.track(name, data, onc
 const ctx = cv.getContext('2d');
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const D_NEAR = 250, D_FAR = 650;                         // distance window drawn with the real data, pc
-const AU_GAIA = 2, AU_MAX = 200, AU_OPEN = 20, AU_TRUE = 55;   // Gaia's baseline; slider end; where the view starts and stops closing in
+let AU_TRUE = 50;   // separation where the typical error matches the model depth; set from the data on load
+const AU_GAIA = 2, AU_MAX = 200, AU_OPEN = 20;   // Gaia's baseline; slider end; where the view starts and stops closing in
 const HCOL = ['#ffd9df', '#ff8fa6', '#ff3d6e', '#b9b4ad'];     // hidden stars: light, medium, heavy gas in front; grey = not measured
 const COL = ['#ffb46b', '#8fd3ff', '#c9b8ff'];            // cluster, foreground, background; the shapes differ too
 const INK = '#e9e4dc', DIM = '#9a958d', BG = '#04050a';
@@ -61,6 +62,7 @@ function load(){
   const im = new Image(); im.onload = () => { G.img = im; G.dirty = true; }; im.src = 'plane_1024.jpg';
   fetch('stars.json').then(r => { if (!r.ok) throw new Error('stars.json ' + r.status); return r.json(); }).then(j => {
     G.meta = j.meta; G.d0 = j.meta.d_cluster_pc;
+    AU_TRUE = Math.round(AU_GAIA*j.meta.sig_med_pc/j.meta.relief_pc);
     G.W = 2*G.d0*Math.tan(j.meta.fov_arcmin/60*Math.PI/180/2);            // width of the field at the cluster distance, pc
     G.K = Math.round(0.5*(D_FAR - D_NEAR)/G.W);                           // sky stretch that makes the field half as wide as the distance window
     G.stars = j.stars; G.near = j.stars.filter(s => s[2] < D_NEAR).length; G.far = j.stars.filter(s => s[2] > D_FAR).length;
@@ -77,12 +79,12 @@ function load(){
 }
 function texts(){
   const m = G.meta; if (!m) return;
-  $('gaiaSub').textContent = 'Gaia DR3 · ' + fmt(m.n_good) + ' stars · cluster at ' + Math.round(m.d_cluster_pc) + ' ± ' + Math.round(m.d_cluster_err_pc) + ' pc';
+  $('gaiaSub').textContent = 'Gaia DR4 · ' + fmt(m.n_good) + ' stars · cluster at ' + Math.round(m.d_cluster_pc) + ' ± ' + Math.round(m.d_cluster_err_pc) + ' pc';
   const au = G.gAu, e = m.sig_med_pc*AU_GAIA/au, auTxt = au < 9.95 ? au.toFixed(1) : String(Math.round(au));
   const ref = Math.abs(Math.log(au/10.4)) < 0.12 ? ' (about Jupiter\'s orbit, side to side)' : Math.abs(Math.log(au/60.1)) < 0.12 ? ' (about Neptune\'s orbit, side to side)' : '';
   if (G.topic === 'hidden' && G.hidden && G.hid.length)
-    $('gaiaNote').innerHTML = '<b>× ' + fmt(m.n_hidden) + ' more stars</b> show up in Chandra X-rays, but Gaia cannot place them (' + fmt(m.n_hidden_unseen) + ' it does not see at all). ' +
-      'Of those with a gas measurement, ' + Math.round(m.hidden_heavy_share*100) + '% sit behind heavy gas, against ' + Math.round(m.placed_heavy_share*100) + '% of the stars Gaia can place. Their distances are unknown, so they are drawn on the image. Redder means more gas in front.';
+    $('gaiaNote').innerHTML = '<b>× ' + fmt(m.n_hidden) + ' more stars</b> show up in Chandra X-rays, but Gaia DR4 has no distance for them that passes our filter (' + fmt(m.n_hidden_unseen) + ' it does not see at all). ' +
+      'Of those with a gas measurement, ' + Math.round(m.hidden_heavy_share*100) + '% sit behind heavy gas, against ' + Math.round(m.placed_heavy_share*100) + '% of the stars Gaia does place. Their distances are unknown, so they are drawn on the image. Redder means more gas in front.';
   else if (au > AU_GAIA*1.01)
     $('gaiaNote').innerHTML = '<b>Simulation.</b> Two Gaia-grade telescopes <b>' + auTxt + ' AU</b> apart' + ref + ' would know a typical star to <b>±' + fe(e) + ' pc</b>' +
       (e <= m.relief_pc*1.02 ? ', as fine as the nebula\'s ' + m.relief_pc + ' pc depth or finer. Stars could be placed inside it.' : e <= G.W ? ', smaller than the field but coarser than the nebula\'s ' + m.relief_pc + ' pc depth.' : ', still more than the whole field (' + G.W.toFixed(1) + ' pc).') +
@@ -94,11 +96,11 @@ function texts(){
   if ($('gHidden')){ $('gHidden').setAttribute('aria-pressed', G.hidden); }
   $('gaiaKey').innerHTML = '<span><i class="k0"></i>cluster ' + fmt(m.n_cluster) + '</span><span><i class="k1"></i>foreground ' + fmt(m.n_fore) + '</span><span><i class="k2"></i>background ' + fmt(m.n_back) + '</span>' +
     (G.hidden && G.hid.length ? '<span class="k3">× hidden ' + fmt(m.n_hidden) + '</span>' : '');
-  $('gaiaCredit').textContent = 'Stars: ESA Gaia DR3 via MAST. Distance is 1/parallax with a +' + m.zero_point_mas + ' mas zero point; kept RUWE < 1.4 and parallax S/N > 5 (' + m.n_poor_fit_kept + ' bright stars with a poorer fit kept and flagged). ' +
+  $('gaiaCredit').textContent = 'Stars: ESA Gaia DR4, from the ESA Gaia Archive. Distance is 1/parallax with the tentative DR4 zero point of +' + m.zero_point_mas + ' mas; kept RUWE < 1.4 and parallax S/N > 5 (' + m.n_poor_fit_kept + ' bright stars with a poorer fit kept and flagged). Error bars are widened ' + m.widen_factor + '× for the ' + fmt(m.n_widened) + ' stars with RUWE of 1.15 or more, and the cluster distance uses only stars below that. ' +
     (G.gStretch > 0.5 ? 'With the real data the sky is stretched ×' + G.K + ' so the field can be seen; distances are to scale. ' : 'Sky and distance on one scale: the whole Hubble field is the thin sliver at ' + Math.round(m.d_cluster_pc) + ' pc. ') +
     (G.near + G.far) + ' stars outside ' + D_NEAR + ' to ' + D_FAR + ' pc are not drawn (' + G.near + ' nearer, ' + G.far + ' farther). ' +
     'Telescope slider: 2 AU is Gaia and shows the real data. Wider settings are a simulation: every error shrinks as 2 AU divided by the separation, at Gaia\'s precision, and each member settles toward an assumed depth drawn from the cluster\'s spread on the sky (the cluster taken to be as deep as it is wide). Past 20 AU the view closes in on the nebula, so field stars leave the frame. ' +
-    (G.hid.length ? 'Hidden stars: Chandra Orion Ultradeep Project catalogue (Getman et al. 2005) via HEASARC: sources with an optical or infrared counterpart and no good Gaia star within 1 arcsec. Another ' + m.n_no_counterpart + ' unmatched X-ray sources have no such counterpart. The survey team judged many of these likely distant galaxies (Getman et al. 2005, ApJS 160, 353), so they are left out. Gas in front is the X-ray absorption, log N_H; heavy means above 22. Dimming uses N_H/A_V = 1.39e21 per cm² per magnitude (arXiv:1606.07065). Some of that gas may be the star\'s own disk. ' : '') +
+    (G.hid.length ? 'Hidden stars: Chandra Orion Ultradeep Project catalogue (Getman et al. 2005) via HEASARC: sources with an optical or infrared counterpart and no Gaia DR4 star passing the filter within 1 arcsec. Another ' + m.n_no_counterpart + ' unmatched X-ray sources have no such counterpart. The survey team judged many of these likely distant galaxies (Getman et al. 2005, ApJS 160, 353), so they are left out. Gas in front is the X-ray absorption, log N_H; heavy means above 22. Dimming uses N_H/A_V = 1.39e21 per cm² per magnitude (arXiv:1606.07065). Some of that gas may be the star\'s own disk. ' : '') +
     'Visits are counted anonymously, without cookies.';
   $('gTrue').setAttribute('aria-pressed', G.gStretch < 0.5); $('gBars').setAttribute('aria-pressed', G.bars); $('gField').setAttribute('aria-pressed', G.field);
 }
@@ -113,7 +115,7 @@ function info(){
     return; }
   if (!s){ el.textContent = ''; return; }
   const cls = ['cluster member', 'foreground star', 'background star'][s[5]];
-  el.innerHTML = '<b>' + (s[11] ? greek(s[11]) : 'Gaia DR3 ' + s[10]) + '</b> · ' + s[2].toFixed(0) + ' pc (+' + (s[4] - s[2]).toFixed(0) + ' −' + (s[2] - s[3]).toFixed(0) + ') · ' + cls +
+  el.innerHTML = '<b>' + (s[11] ? greek(s[11]) : 'Gaia DR4 ' + s[10]) + '</b> · ' + s[2].toFixed(0) + ' pc (+' + (s[4] - s[2]).toFixed(0) + ' −' + (s[2] - s[3]).toFixed(0) + ') · ' + cls +
     (s[6] != null ? ' · G ' + s[6].toFixed(1) : '') + (s[9] ? ' · fit flagged (RUWE ≥ 1.4)' : '') +
     (G.gAu > AU_GAIA*1.01 ? ' · simulated at ' + Math.round(G.gAu) + ' AU: ±' + fe((s[4] - s[3])/2*AU_GAIA/G.gAu) + ' pc' : '') +
     (s[11] && G.meta.notes && G.meta.notes[s[11]] ? '<br>' + G.meta.notes[s[11]] : '');
@@ -280,10 +282,10 @@ $('gTrue').addEventListener('click', () => { G.gStretch = G.gStretch > 0.5 ? 0 :
 $('gBars').addEventListener('click', () => { G.bars = !G.bars; texts(); G.dirty = true; T('gaia_button', { button: 'errors' }, true); });
 $('gField').addEventListener('click', () => { G.field = !G.field; if (G.sel >= 0 && !G.field && G.stars[G.sel][5] !== 0){ G.sel = -1; info(); } texts(); G.dirty = true; T('gaia_button', { button: 'field_stars' }, true); });
 if ($('au')){
-  const V55 = Math.log(AU_TRUE/AU_GAIA)/Math.log(AU_MAX/AU_GAIA);
-  $('au').addEventListener('input', e => { let v = parseFloat(e.target.value); if (v < 0.02) v = 0; else if (Math.abs(v - V55) < 0.012) v = V55;      // settle on Gaia and on 55 AU
+  const vTrue = () => Math.log(AU_TRUE/AU_GAIA)/Math.log(AU_MAX/AU_GAIA);
+  $('au').addEventListener('input', e => { let v = parseFloat(e.target.value); if (v < 0.02) v = 0; else if (Math.abs(v - vTrue()) < 0.012) v = vTrue();      // settle on Gaia and on the matching separation
     hold(); G.gAu = AU_GAIA*Math.pow(AU_MAX/AU_GAIA, v); if (REDUCED) G.au = G.gAu; G.topic = v > 0 ? 'sim' : 'gaia'; texts(); info(); G.dirty = true; });
-  $('au').addEventListener('change', () => T('telescope', { au: G.gAu < 2.03 ? '2' : G.gAu < 10 ? '2 to 10' : G.gAu < 50 ? '10 to 50' : G.gAu < 62 ? 'near 55' : 'over 62' }));
+  $('au').addEventListener('change', () => T('telescope', { au: G.gAu < 2.03 ? '2' : G.gAu < 10 ? '2 to 10' : G.gAu < 45 ? '10 to 45' : G.gAu < 57 ? 'near 50' : 'over 57' }));
 }
 if ($('gHidden')) $('gHidden').addEventListener('click', () => { G.hidden = !G.hidden; G.topic = G.hidden ? 'hidden' : (G.gAu > AU_GAIA*1.01 ? 'sim' : 'gaia'); if (!G.hidden){ G.selH = -1; info(); }
   texts(); G.dirty = true; T('gaia_button', { button: 'hidden_stars' }, true); });
