@@ -318,8 +318,8 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { G.
 
 // ---------------- tabs ----------------
 // Each nebula has a picture view and a star view. Changing nebula reloads the page, so one viewer serves both.
-const HASH = { nebula: '', gaia: '#gaia', carina: '#carina', cstars: '#carina-stars' };
-const tabs = { nebula: $('tabNebula'), gaia: $('tabGaia'), carina: $('tabCarina'), cstars: $('tabCarinaStars') };
+const HASH = { nebula: '', gaia: '#gaia', carina: '#carina', cstars: '#carina-stars', deep: '#deep' };
+const tabs = { nebula: $('tabNebula'), gaia: $('tabGaia'), carina: $('tabCarina'), cstars: $('tabCarinaStars'), deep: $('tabDeep') };
 const nameOf = hash => Object.keys(HASH).find(k => HASH[k] === hash) || 'nebula';
 const isStars = k => k === 'gaia' || k === 'cstars', isCarina = k => k === 'carina' || k === 'cstars';
 function show(k, via){
@@ -327,6 +327,7 @@ function show(k, via){
   document.body.dataset.tab = stars ? 'gaia' : 'nebula';
   for (const t in tabs) if (tabs[t]){ tabs[t].setAttribute('aria-selected', t === k); tabs[t].tabIndex = t === k ? 0 : -1; }
   if (stars){ load(); start(); } else stop();
+  if (window.Deep){ if (k === 'deep') window.Deep.open(); else window.Deep.close(); }
   if (via === 'button' || k !== 'nebula') T('tab', { tab: k, via });
 }
 function go(k){

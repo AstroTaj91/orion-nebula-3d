@@ -22,7 +22,8 @@ body[data-tab=gaia] #gl{visibility:hidden} body[data-tab=gaia] #msg{display:none
 body[data-tab=gaia] .only-nebula, body[data-tab=nebula] .only-gaia{display:none}
 .tabs{position:fixed;left:16px;top:12px;display:flex;gap:6px;z-index:2}
 .tabs button{background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:7px 13px;white-space:nowrap}
-@media (max-width:420px){.tabs{left:10px;gap:4px}.tabs button{padding:7px 9px;font-size:10.5px}}
+@media (max-width:520px){.tabs{left:8px;right:8px;gap:3px;flex-wrap:wrap}.tabs button{padding:7px 6px;font-size:10px;letter-spacing:0}}
+body.deep .tabs{position:fixed}
 .tabs button[aria-selected=true]{border-color:var(--hot);color:var(--hot)}
 .top{position:fixed;left:16px;top:52px;right:16px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 .top h1{font:500 22px/1.1 var(--display);margin:0 0 4px;letter-spacing:.01em;text-wrap:balance}
@@ -36,6 +37,7 @@ input[type=range]{flex:1;min-width:120px;accent-color:var(--hot);height:28px}
 button{font:500 11px var(--mono);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 11px;cursor:pointer}
 button[aria-pressed=true]{border-color:var(--hot);color:var(--hot)}
 button:focus-visible,input:focus-visible,#gl:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+@media (max-width:359px){body .top{top:84px}}
 .top .hint{margin-top:6px;font-size:10px;line-height:1.45;max-width:34em}
 .credit{margin:0;font-size:9px;line-height:1.4;color:var(--dim)}
 .ends{display:flex;justify-content:space-between;margin:-8px 0 0 112px;font-size:9px;color:var(--dim)}
@@ -57,6 +59,18 @@ body.fly .tabs,body.fly .top,body.fly .panel:not(.flypanel){display:none!importa
 .flypanel .note{margin:0 0 6px}
 .flypanel #flyInfo:empty{display:none}
 .flybtn{border-color:#ffb86b!important;color:#ffb86b}
+#deep,section.deeppanel{display:none}
+body.deep #deep{display:block;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:30;touch-action:none;background:#02030a}
+body.deep section.deeppanel{display:flex;position:fixed;z-index:31;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:470px;gap:7px}
+body.deep section.deeppanel[hidden]{display:none}
+body.deep .tabs{z-index:32}
+body.deep .top,body.deep .panel:not(.deeppanel),body.deep #msg{display:none!important}
+.deeppanel .fr{gap:6px;flex-wrap:wrap}
+.deeppanel input[type=range]{width:100%}
+.deeppanel #deepInfo:empty{display:none}
+.deeppanel details{max-height:34vh;overflow:auto}
+#deepRing{position:fixed;z-index:30;border:1.5px solid #ffb86b;border-radius:50%;pointer-events:none}
+#deepRing[hidden]{display:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -68,6 +82,7 @@ body.fly .tabs,body.fly .top,body.fly .panel:not(.flypanel){display:none!importa
   <button type="button" role="tab" id="tabGaia" aria-selected="false" aria-controls="gaia">Orion stars</button>
   <button type="button" role="tab" id="tabCarina" aria-selected="false" aria-controls="gl">Carina</button>
   <button type="button" role="tab" id="tabCarinaStars" aria-selected="false" aria-controls="gaia">Carina stars</button>
+  <button type="button" role="tab" id="tabDeep" aria-selected="false" aria-controls="deep">Deep Field</button>
 </nav>
 <header class="top">
   <h1 id="title">Nebula</h1>
@@ -114,6 +129,16 @@ body.fly .tabs,body.fly .top,body.fly .panel:not(.flypanel){display:none!importa
   </div>
   <details class="credit"><summary>Method and credits</summary><span id="gaiaCredit"></span></details>
 </section>
+<canvas id="deep" aria-label="Galaxies of the Hubble Ultra Deep Field placed by redshift. Drag to look around, use the slider to travel back in time, tap a galaxy for its redshift."></canvas>
+<div id="deepRing" hidden></div>
+<section class="panel deeppanel" id="deepPanel" aria-label="Deep Field controls">
+  <p class="note" id="deepHud" aria-live="off"></p>
+  <input type="range" id="deepTime" min="0" max="12.8" step="0.05" value="0" aria-label="Billions of years back">
+  <p class="note" id="deepInfo" aria-live="polite"></p>
+  <div class="row fr"><button id="deepWebb" type="button">Webb</button><button id="deepHubble" type="button">Hubble</button><button id="deepMeas" type="button">Measured only</button><button id="deepPlay" type="button">Pause</button></div>
+  <p class="note" id="deepNote"></p>
+  <details class="credit"><summary>Method and credits</summary><span id="deepCredit"></span></details>
+</section>
 <canvas id="fly" aria-label="Fly through the Orion Nebula. Drag to look around, pinch or scroll to move, tap a star for its numbers."></canvas>
 <section class="panel flypanel" aria-label="Fly controls">
   <p class="note" id="flyInfo" aria-live="polite"></p>
@@ -141,6 +166,7 @@ body.fly .tabs,body.fly .top,body.fly .panel:not(.flypanel){display:none!importa
 </script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="app.js"></script>
+<script src="deep.js"></script>
 <script src="gaia.js"></script>
 <script src="fly.js"></script>
 </body>

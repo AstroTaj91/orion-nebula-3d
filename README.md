@@ -33,6 +33,14 @@ The **Fly** button (or `#fly`) flies the camera into the nebula. Built by `tools
 - **Gaia depth** shows only stars with a usable distance, each at that distance (compressed). Typical errors are far larger than the depth of the nebula.
 - **X-ray stars** marks Chandra sources that have no usable Gaia distance, on the gas surface.
 
+## Deep Field
+
+The **Deep Field** tab (`#deep`) flies back in time through the Hubble Ultra Deep Field. Inputs: `tools/fetch_deepfield.py`; build: `tools/build_deepfield.py`; viewer: `deep.js`.
+
+- 7,309 galaxies detected by Webb (JADES DR2), 670 with a measured redshift (JADES DR4 spectra, then the CANDELS table). The rest are estimates from colour: on 603 galaxies with spectra that pass the same filter, the typical miss is 1.5% in (1+z) and 4.6% are badly wrong.
+- Depth is drawn in proportion to lookback time (flat universe, H0 = 70, matter 0.3). The sideways spread is for viewing, not true distance.
+- Each galaxy is a round cut-out of the Hubble (XDF) or Webb picture. Gaps between Webb's detectors are filled from the other filters. Foreground stars are left out of the flight.
+
 ## What Gaia can and cannot do here
 
 - Cluster distance from 994 members: 395 ± 3 pc (DR4, RUWE < 1.15 members, 0.02 mas systematic floor).
