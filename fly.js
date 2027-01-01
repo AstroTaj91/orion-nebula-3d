@@ -251,7 +251,7 @@ cv.addEventListener('pointermove', e => {
   F.yaw = Math.min(0.32, Math.max(-0.32, F.yaw - dx/500)); F.pitch = Math.min(0.26, Math.max(-0.26, F.pitch + dy/500));
 });
 const up = e => { if (ptr.has(e.pointerId) && ptr.size === 1 && moved < 8 && e.type === 'pointerup' && F.open){
-    const t = performance.now(); if (t - lastTap < 320) panel.hidden = !panel.hidden; else pick(e.clientX, e.clientY); lastTap = t; } ptr.delete(e.pointerId); pinch = 0; };
+    const t = performance.now(); if (t - lastTap < 320){ panel.hidden = !panel.hidden; lastTap = 0; } else { pick(e.clientX, e.clientY); lastTap = t; } } ptr.delete(e.pointerId); pinch = 0; };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); go(-e.deltaY/1500); }, { passive: false });
 addEventListener('keydown', e => {
