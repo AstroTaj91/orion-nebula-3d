@@ -373,7 +373,7 @@ function resize(){
 let last = 0, acc = 0, accN = 0, CREDIT = '';
 function frame(now){
   requestAnimationFrame(frame);
-  if (document.body.dataset.tab === 'gaia'){ last = now; return; }      // the Gaia view owns the screen
+  if (document.body.dataset.tab === 'gaia' || document.body.classList.contains('fly')){ last = now; return; }      // the Gaia view owns the screen
   const dt = Math.min((now - last)/1000 || 0.016, 0.05); last = now; S.time += dt;
   if (DETAIL && !DETAIL.req && S.dist < 1.5){ needDetail(); T('zoom_core', {}, true); }
   acc += dt; accN++;

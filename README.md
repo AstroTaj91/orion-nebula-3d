@@ -23,6 +23,16 @@ Two more tabs, built by `tools/build_carina.py` then `tools/carina_layers.py`.
 - **Carina** (`#carina`). The Webb near-infrared picture as a relief volume, with a Light slider to Hubble visible light (48% of the frame) and Chandra X-rays (ObsID 13613, 83% of the frame). Depth is mostly assumed: a cavity wall lit from 1.5 pc above the frame, with the sky set flat behind it. The method has not been validated on real infrared pictures.
 - **Carina stars** (`#carina-stars`). Gaia DR4 stars in the frame. A typical star near Carina is known only to about 200 pc, so Gaia separates many foreground stars but cannot place anything in depth.
 
+## Fly mode (Orion)
+
+The **Fly** button (or `#fly`) flies the camera into the nebula. Built by `tools/build_fly.py`, drawn by `fly.js`.
+
+- Only objects that are in Gaia DR4 are lifted off the Hubble picture. In the build of 1 January 2027 that is 718 stars. The typical difference between picture and catalogue position is 0.18 arcsec; about 6 matches are expected by chance. The gas behind each lifted star is filled in from its surroundings.
+- **Measured:** star positions, Gaia DR4 distances (tap a star), and the visible, X-ray and infrared images. Colours come from the Hubble image.
+- **Modelled or styled:** the depth of the gas, star depth inside the cluster in the default view, star glow, and the removal of diffraction spikes.
+- **Gaia depth** shows only stars with a usable distance, each at that distance (compressed). Typical errors are far larger than the depth of the nebula.
+- **X-ray stars** marks Chandra sources that have no usable Gaia distance, on the gas surface.
+
 ## What Gaia can and cannot do here
 
 - Cluster distance from 994 members: 395 ± 3 pc (DR4, RUWE < 1.15 members, 0.02 mas systematic floor).
